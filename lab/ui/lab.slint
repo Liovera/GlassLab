@@ -1,0 +1,71 @@
+// Glass lab: just the Aero frame from ui/aero.slint, resizable, to work on the glass quickly.
+import { Aero, AeroWindow, Glass, TButton, TCheck } from "../../ui/aero.slint";
+
+export component LabWindow inherits Window {
+    callback drag();
+    callback drag-end();  // Rust: the left button was let go
+    callback resized();
+    callback minimize();
+    callback close-window();
+    in-out property <bool> glass-only;  // only the glass: no caption, no white content
+    in property <bool> compare;         // --compare: square, like the Figma glass
+    in property <string> title-text: "Glass lab";  // --win7: the reference's Notepad
+    in property <bool> maximizable;     // --win7: like the reference's Notepad
+    in property <image> backdrop;       // our own glass backdrop (glass.rs); none: Windows' blur
+    in property <length> backdrop-x;
+    in property <length> backdrop-y;
+    in property <length> backdrop-width;
+    in property <length> backdrop-height;
+    title: "Glass lab";
+    no-frame: true;
+    background: transparent;
+    preferred-width: 480px;
+    preferred-height: 300px;
+    default-font-family: "Segoe UI";
+    default-font-size: Aero.font-size;
+    forward-focus: keys;
+    changed width => { root.resized(); }
+    changed height => { root.resized(); }
+
+    keys := FocusScope {
+        key-pressed(e) => { if (e.text == Key.Escape && root.glass-only) { root.glass-only = false; return accept; } reject }
+
+        if !root.glass-only: AeroWindow {
+            backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+            title: root.title-text; maximizable: root.maximizable; t-min: "Minimize"; t-max: "Maximize"; t-close: "Close";
+            drag => { root.drag(); } minimize => { root.minimize(); } close-window => { root.close-window(); }
+            VerticalLayout {
+                padding: 16px; spacing: 10px; alignment: start;
+                Text { text: "Drag or resize this window over different backgrounds."; color: Aero.instruction; font-size: 16px; wrap: word-wrap; }
+                TCheck { text: "A checkbox"; checked: true; }
+                HorizontalLayout {
+                    alignment: end; spacing: 8px;
+                    TButton { text: "Glass only"; primary: true; clicked => { root.glass-only = true; keys.focus(); } }
+                    TButton { text: "Close"; clicked => { root.close-window(); } }
+                }
+            }
+        }
+        // Glass only: drag with the left button, right-click or Esc brings the window back
+        if root.glass-only: Glass {
+            border-radius: root.compare ? 0 : 8px;
+            backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+            TouchArea {
+                pointer-event(e) => {
+                    if (e.kind != PointerEventKind.down) { return; }
+                    if (e.button == PointerEventButton.left) { root.drag(); }
+                    if (e.button == PointerEventButton.right) { root.glass-only = false; }
+                }
+            }
+        }
+    }
+}
+
+// --compare: the Figma file's photo at 1:1, under the glass; --win7: the Windows 7 reference's lake photo
+export component Backdrop inherits Window {
+    in property <bool> lake;
+    no-frame: true;
+    width: img.source.width * 1phx; height: img.source.height * 1phx;
+    img := Image { width: 100%; height: 100%; source: root.lake ? @image-url("../ref/lake.png") : @image-url("../ref/photo.png"); }
+}

@@ -1,0 +1,13 @@
+[package]
+name = "lab"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+glass_lab = { path = ".." }
+slint = { version = "1.19", features = ["raw-window-handle-06"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Storage_Xps", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"] }
+
+[build-dependencies]
+slint-build = "1.19"

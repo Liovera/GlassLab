@@ -1,0 +1,24 @@
+# GlassLab: Windows 7 Aero for Slint apps (ui/aero.slint and src/lib.rs, see there), and lab/, the glass window alone
+# to work on the effect and the frame quickly: cargo run -p lab
+[package]
+name = "glass_lab"
+version = "0.1.0"
+edition = "2021"
+links = "glass_lab"  # only to pass ui/aero.slint's path to users' build scripts
+
+[dependencies]
+slint = { version = "1.19", features = ["raw-window-handle-06"] }
+raw-window-handle = "0.6"
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_System_LibraryLoader"] }
+
+[workspace]
+members = ["lab"]
+resolver = "2"
+
+# The lab's pixel loops are unusable unoptimized
+[profile.dev.package.lab]
+opt-level = 3
+
+# Slint and the other dependencies optimized in dev builds too: unoptimized, drawing a frame costs several times more
+[profile.dev.package."*"]
+opt-level = 2
