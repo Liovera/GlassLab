@@ -6,6 +6,9 @@ export global Aero {
     out property <brush> text2: #5a5a5a;
     out property <brush> instruction: #003399;  // Windows 7 "main instruction" blue
     out property <length> font-size: 12px;      // Segoe UI 9 pt
+    // hover and press states fade in quickly and out slowly, like Windows 7's
+    out property <duration> fade-in: 150ms;
+    out property <duration> fade-out: 300ms;
 }
 
 // Caption button as Windows 7 draws it, in physical pixels like the theme's bitmaps: its 96 dpi set below 125 %,
@@ -15,8 +18,10 @@ export global Aero {
 // straight line between its neighbours misses. Like Windows 7's, the buttons are see-through, so the glass behind tints
 // them: how much shows through each row (about 35 % at the top, 70 % low down, 20 % on close) comes from the two
 // photos having different things behind (a lake, green leaves); each set's colours then match its own photo.
-// shortcut: Windows 7 has a 144 dpi set from 150 %; we draw the 120 dpi one there. Hover and pressed are the older,
-// estimated gradients; only the normal state is measured.
+// Hover, from Windows 7 screenshots at 120 dpi: a brighter button with a glow rising from its bottom edge (and, in
+// CaptionButtons, spilling onto the frame); the states fade in and out.
+// shortcut: Windows 7 has a 144 dpi set from 150 %; we draw the 120 dpi one there. Pressed is the older, estimated
+// gradient, and hover uses the 120 dpi colours at 96 dpi too.
 component CaptionButton inherits Rectangle {
     in property <int> kind;  // 0 minimize, 1 maximize, 2 close
     in property <string> label;
@@ -29,25 +34,21 @@ component CaptionButton inherits Rectangle {
     accessible-label: label;
     accessible-enabled: enabled;
     accessible-action-default => { root.clicked(); }
-    property <bool> hot: enabled && t.has-hover;
+    out property <bool> hot: enabled && t.has-hover;
     property <bool> down: enabled && t.pressed;
     background: kind == 2
-        ? (down ? @linear-gradient(180deg, #d19a88 0%, #b04a35 45%, #8a1a05 50%, #c3523b 100%)
-           : hot ? @linear-gradient(180deg, #f8bcaa 0%, #ea735c 45%, #d63d1f 50%, #f2906f 100%)
-           : small ? @linear-gradient(180deg, #fcfcfcff 2.78%, #fab0abce 8.33%, #f5a49dcf 19.44%, #f58f87bf 30.56%, #e78276cc 36.11%, #de7f70da 41.67%, #e66e62bf 47.22%, #ba4129ef 52.78%, #bb2f17db 58.33%, #bc2f17d8 63.89%, #c7321bbb 75%, #c94a32c3 80.56%, #cd7861e3 91.67%, #efb5a8d3 97.22%)
+        ? (small ? @linear-gradient(180deg, #fcfcfcff 2.78%, #fab0abce 8.33%, #f5a49dcf 19.44%, #f58f87bf 30.56%, #e78276cc 36.11%, #de7f70da 41.67%, #e66e62bf 47.22%, #ba4129ef 52.78%, #bb2f17db 58.33%, #bc2f17d8 63.89%, #c7321bbb 75%, #c94a32c3 80.56%, #cd7861e3 91.67%, #efb5a8d3 97.22%)
            : @linear-gradient(180deg, #fff2eeff 2.17%, #f3b5a9ce 6.52%, #fdac98ce 10.87%, #ffa592ce 15.22%, #ff8c75c1 28.26%, #f78770c5 32.61%, #eb7d6ada 41.3%, #fa7862c6 45.65%, #c23317ea 54.35%, #cc2c10db 58.7%, #cc2c11d9 63.04%, #cf2c0ed0 67.39%, #d6340fbb 76.09%, #d45734ca 84.78%, #d56a4cd6 89.13%, #ca7962e3 93.48%, #f0b6a6d3 97.83%))
-        : (down ? @linear-gradient(180deg, #9cc4de 0%, #5490ba 45%, #1d5e8f 50%, #4a9ad0 100%)
-           : hot ? @linear-gradient(180deg, #d2ecfb 0%, #9fd2f3 45%, #4ba3dd 50%, #8ad4fb 100%)
-           : kind == 1 ? (small ? @linear-gradient(180deg, #fcfcfcf6 2.78%, #fdfdffac 8.33%, #fefdffaa 19.44%, #fffcfe92 30.56%, #fff7fa7d 36.11%, #f3eeed80 41.67%, #fff2f469 47.22%, #9ea39064 52.78%, #94917e4d 58.33%, #928f7f4f 63.89%, #978f834a 69.44%, #9d95934b 75%, #a8a1a552 80.56%, #bbb3ba56 86.11%, #c2c5c764 91.67%, #f7f7f79f 97.22%)
+        : (kind == 1 ? (small ? @linear-gradient(180deg, #fcfcfcf6 2.78%, #fdfdffac 8.33%, #fefdffaa 19.44%, #fffcfe92 30.56%, #fff7fa7d 36.11%, #f3eeed80 41.67%, #fff2f469 47.22%, #9ea39064 52.78%, #94917e4d 58.33%, #928f7f4f 63.89%, #978f834a 69.44%, #9d95934b 75%, #a8a1a552 80.56%, #bbb3ba56 86.11%, #c2c5c764 91.67%, #f7f7f79f 97.22%)
                          : @linear-gradient(180deg, #fcfdfdf6 2.17%, #eef0f1ac 6.52%, #f1f4f2ab 15.22%, #eef1f0a7 19.57%, #e5e9e795 28.26%, #eef4f27e 36.96%, #ebf1f080 41.3%, #fbffff6f 45.65%, #c4cbcd67 50%, #7e89895e 54.35%, #7f8f904d 58.7%, #7c8c954c 67.39%, #758f984b 71.74%, #899db951 80.43%, #91a4c054 84.78%, #a4b6cf5a 89.13%, #b3c3d464 93.48%, #eff8fb9f 97.83%))
            : small ? @linear-gradient(180deg, #fcfcfcfa 2.78%, #fafbffa5 8.33%, #fafcffa3 19.44%, #fbf9ff88 30.56%, #f8f1fa74 36.11%, #dfe1e286 41.67%, #ece4ec67 47.22%, #7f8e8268 52.78%, #6b766c52 58.33%, #6c766d4f 69.44%, #747f7d54 75%, #838e8f5f 80.56%, #acb8ba6f 91.67%, #ced8d3c6 97.22%)
            : @linear-gradient(180deg, #fcfcfcfa 2.17%, #f3f4f3a5 6.52%, #f0f1f0a0 19.57%, #e7e9e98c 28.26%, #eaeeee7e 32.61%, #e7efef78 36.96%, #dbe2e386 41.3%, #eef6f66f 45.65%, #b1bbbd68 50%, #64717562 54.35%, #61737752 58.7%, #5c6e7851 67.39%, #5f737b51 71.74%, #77859e5c 80.43%, #818da362 84.78%, #95a1b767 89.13%, #a8b4c36f 93.48%, #d1d4d6c6 97.83%));
     // close is darker toward its sides: x 0.84 at its edges, back to its middle's colour 30 % in
-    if kind == 2 && !hot && !down: Rectangle {
+    if kind == 2: Rectangle {
         background: @linear-gradient(90deg, #0000002b 0%, #00000000 30%, #00000000 70%, #0000002b 100%);
     }
     // the lighter side columns
-    if !hot && !down: Rectangle {
+    Rectangle {
         x: 0; width: 1phx;
         background: kind == 2 ? (small ? @linear-gradient(180deg, #fcfcfcff 2.78%, #f9dad8d4 8.33%, #f4d5d1d8 19.44%, #f4d1ced2 25%, #facecac4 30.56%, #f4c3bec4 41.67%, #efbeb7cb 47.22%, #d89c92d7 52.78%, #d9988ed0 58.33%, #e39a93b9 69.44%, #e7a097b4 75%, #e9a89fb5 80.56%, #ecb1abbc 86.11%, #e7b9b2cb 91.67%, #edd9d3e4 97.22%)
                                        : @linear-gradient(180deg, #fff5faff 2.17%, #ffd4d5d4 6.52%, #ffd4ccd4 10.87%, #fbcbbdd6 15.22%, #ffcdbed6 19.57%, #ffc8b9d2 23.91%, #fdc6b9c7 28.26%, #fdc1b8c3 32.61%, #ffbebcc4 41.3%, #ffbdb9c9 45.65%, #f1a098d1 50%, #ef9485d5 54.35%, #f29581ca 63.04%, #fa9886b8 71.74%, #f8aa90b5 80.43%, #f9ab96b8 84.78%, #ffb4a2bf 89.13%, #ffb8a4cb 93.48%, #ffc6b3e4 97.83%))
@@ -56,7 +57,7 @@ component CaptionButton inherits Rectangle {
             : small ? @linear-gradient(180deg, #fcfcfcff 2.78%, #fbfcffc4 8.33%, #fcfbffc3 19.44%, #fbfaffbe 25%, #fbf7ffa7 36.11%, #e7ebebc0 41.67%, #f2eff5a5 47.22%, #c8d0cfa5 52.78%, #c7cecd9a 58.33%, #c4cbcca0 69.44%, #caced2a0 75%, #c7cbcdac 80.56%, #c3c6c9c1 86.11%, #636763b4 91.67%, #1f2622b6 97.22%)
             : @linear-gradient(180deg, #fffdfeff 2.17%, #faf7f8c4 6.52%, #fbf8f9c4 15.22%, #f6f4f5c2 19.57%, #f6f2f5b6 28.26%, #f8f7f8ae 32.61%, #f2f2f3ae 36.96%, #eceaebc0 41.3%, #f4f5f4ac 45.65%, #c6c8c7a2 54.35%, #cccfc89a 58.7%, #c8cbc79e 67.39%, #d0cecea0 76.09%, #c8c6c6b7 84.78%, #cecbcbbe 89.13%, #676464b4 93.48%, #252422b6 97.83%);
     }
-    if !hot && !down: Rectangle {
+    Rectangle {
         x: parent.width - 1phx; width: 1phx;
         background: kind == 2 ? (small ? @linear-gradient(180deg, #fcfcfcff 2.78%, #fad2d3cf 8.33%, #ffc5cbba 25%, #ffc0c4b7 30.56%, #f2b6b6c3 36.11%, #ebb3b1cc 41.67%, #f2aeaeb8 47.22%, #d1847fd6 52.78%, #d07f79d1 58.33%, #d28079cf 63.89%, #dc827abb 69.44%, #de8784b8 75%, #dd9894c2 80.56%, #d9a5a6c5 86.11%, #ac8b8fc0 91.67%, #4b2924f9 97.22%)
                                        : @linear-gradient(180deg, #fff6f4ff 2.17%, #f1d7d3cf 6.52%, #f7d3d1cc 10.87%, #edcec0ba 23.91%, #ebc9b9b8 28.26%, #e7c9b3bd 32.61%, #e1c0abc5 36.96%, #dfbdaacc 41.3%, #eabfadbd 45.65%, #d0a08dc7 50%, #bb8976d5 54.35%, #bd887acf 63.04%, #c28d7ac5 67.39%, #c38c79ba 71.74%, #cb9281b8 76.09%, #d0a5a0c4 84.78%, #ccacabc4 89.13%, #a58e8fc0 93.48%, #372d2cf9 97.83%))
@@ -64,6 +65,25 @@ component CaptionButton inherits Rectangle {
                                  : @linear-gradient(180deg, #fbfefbff 2.17%, #f2f6f2c6 6.52%, #fbfefdc6 10.87%, #f2f5f3c6 15.22%, #f3f6f6ab 36.96%, #f5f8f7ac 41.3%, #ffffffa1 45.65%, #c8cece8c 54.35%, #d1d8d87f 58.7%, #d0d7da7d 63.04%, #d4dce078 67.39%, #cedcde74 71.74%, #d2e2e874 76.09%, #d4deee7d 80.43%, #d3deeb82 84.78%, #e4eff986 93.48%, #f4fcfd99 97.83%))
             : small ? @linear-gradient(180deg, #fdfdfde8 2.78%, #fefeffc6 8.33%, #feffffc3 19.44%, #fffefeb5 30.56%, #fffbfda6 36.11%, #f6f5f4ad 41.67%, #fffafb99 47.22%, #d6d6cf89 52.78%, #dad5d178 58.33%, #d8d6d67f 75%, #dce1dfa2 91.67%, #eff3f0a7 97.22%)
             : @linear-gradient(180deg, #fdfdfde8 2.17%, #f3f4f3c6 6.52%, #f1f1f1c6 10.87%, #f8f8f8c5 15.22%, #edeeeeb7 28.26%, #f5fbfca8 36.96%, #f0f6f7ad 41.3%, #f6fdff9e 45.65%, #e1e8ec91 50%, #c1cbcd85 54.35%, #cbd7d978 58.7%, #c9d6e07f 76.09%, #ccd4e58f 84.78%, #d7dde8a2 93.48%, #eaf1f4a7 97.83%);
+    }
+    // hover: brighter, with a glow rising from the bottom edge's middle
+    Rectangle {
+        opacity: root.hot ? 1 : 0;
+        animate opacity { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
+        background: kind == 2 ? @linear-gradient(180deg, #fcfcfc 4%, #fb9d8b 6%, #f99482 45%, #d63209 52%, #d63209 100%)
+            : @linear-gradient(180deg, #fcfcfc 4%, #b1d1ed 6%, #84bad9 45%, #287ab1 52%, #2377af 70%, #1d7fb4 100%);
+        // centred on the bottom edge; the group clips its lower half
+        Rectangle {
+            y: parent.height * 0.3; height: parent.height * 1.4;
+            background: kind == 2 ? @radial-gradient(circle, #f5e477 0%, #f0a03080 35%, #d6320900 70%)
+                : @radial-gradient(circle, #30e0e0 0%, #30b8d880 35%, #2377af00 70%);
+        }
+    }
+    Rectangle {
+        opacity: root.down ? 1 : 0;
+        animate opacity { duration: Aero.fade-in; }
+        background: kind == 2 ? @linear-gradient(180deg, #d19a88 0%, #b04a35 45%, #8a1a05 50%, #c3523b 100%)
+            : @linear-gradient(180deg, #9cc4de 0%, #5490ba 45%, #1d5e8f 50%, #4a9ad0 100%);
     }
     // White glyphs, brightest on top, in a 1 px blue-grey outline
     Rectangle {
@@ -126,6 +146,17 @@ component CaptionButton inherits Rectangle {
     t := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
+// A hovered caption button's glow round it, over the frame: the shadow of a box above the window (which clips the box),
+// moved down onto the button
+component CaptionGlow inherits Rectangle {
+    in property <bool> on;
+    in property <color> glow;
+    y: -100px; background: white;
+    drop-shadow-offset-y: 100px + 2phx; drop-shadow-blur: 9px;
+    drop-shadow-color: on ? glow : glow.transparentize(1);
+    animate drop-shadow-color { duration: on ? Aero.fade-in : Aero.fade-out; }
+}
+
 // The caption buttons' group, in CaptionButton's sets: a dark outline (its bottom corners rounded) that shows between
 // the buttons as 1 px dividers, in a light line; hangs from the window's top edge, 7 px in from its right
 component CaptionButtons inherits Rectangle {
@@ -157,6 +188,10 @@ component CaptionButtons inherits Rectangle {
             border-width: 1phx; border-color: @linear-gradient(180deg, #0b0b0b 2%, #523c3a 6%, #563835 14%, #462c1b 38%, #3d1708 46%, #340a00 54%, #350b02 84%, #3e2522 90%, #3d2c21 98%);
         }
     }
+    // the glow goes over the outline and the frame, under the buttons
+    CaptionGlow { x: min.x - 1phx; width: min.width + 4phx; height: min.height + 3phx; glow: #4cc8ffe6; on: min.hot; }
+    CaptionGlow { x: max.x - 1phx; width: max.width + 4phx; height: max.height + 3phx; glow: #4cc8ffe6; on: max.hot; }
+    CaptionGlow { x: close.x - 1phx; width: close.width + 4phx; height: close.height + 3phx; glow: #ff7a50; on: close.hot; }
     Rectangle {
         x: 1phx; y: 1phx; width: parent.width - 2phx; height: parent.height - 2phx;
         border-bottom-left-radius: small ? 2phx : 3phx; border-bottom-right-radius: self.border-bottom-left-radius;
@@ -173,7 +208,7 @@ component CaptionButtons inherits Rectangle {
             background: small ? @linear-gradient(180deg, #976e65ff 2.78%, #94645cf1 8.33%, #945554d4 13.89%, #925551df 19.44%, #91403dcc 30.56%, #8a463dea 36.11%, #873a30e2 47.22%, #7b2210ff 52.78%, #781503f0 63.89%, #741304e4 75%, #781307de 80.56%, #78180ddd 86.11%, #883929f9 97.22%)
                 : @linear-gradient(180deg, #8c7176ff 2.17%, #8a6465f1 6.52%, #885d55db 10.87%, #89594bd9 15.22%, #905a4ddd 19.57%, #7f4b3ecf 28.26%, #7b463edb 32.61%, #7f4b43e9 36.96%, #7a4240e6 41.3%, #82423fe3 45.65%, #6c1f12fd 54.35%, #691909f2 63.04%, #5f1d0add 84.78%, #662213e0 89.13%, #743e2ef9 97.83%);
         }
-        CaptionButton { x: parent.width - self.width; kind: 2; label: root.t-close; clicked => { root.close-window(); } }
+        close := CaptionButton { x: parent.width - self.width; kind: 2; label: root.t-close; clicked => { root.close-window(); } }
     }
 }
 
@@ -278,14 +313,22 @@ component AeroButton inherits Rectangle {
     horizontal-stretch: 0;
     border-radius: 3px;
     border-width: 1px;
-    border-color: !enabled ? #adb2b5 : touch.pressed ? #2c628b : touch.has-hover ? #3c7fb1 : primary ? #3399ff : #707070;
-    background: !enabled ? #f4f4f4
-        : touch.pressed ? @linear-gradient(180deg, #e5f4fc 0%, #c4e5f6 50%, #98d1ef 50%, #68b3db 100%)
-        : touch.has-hover ? @linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 50%, #bee6fd 50%, #a7d9f5 100%)
-        : @linear-gradient(180deg, #f2f2f2 0%, #ebebeb 50%, #dddddd 50%, #cfcfcf 100%);
+    property <bool> hot: enabled && touch.has-hover;
+    property <bool> down: enabled && touch.pressed;
+    border-color: !enabled ? #adb2b5 : down ? #2c628b : hot ? #3c7fb1 : primary ? #3399ff : #707070;
+    animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; }
+    background: !enabled ? #f4f4f4 : @linear-gradient(180deg, #f2f2f2 0%, #ebebeb 50%, #dddddd 50%, #cfcfcf 100%);
+    // hover and pressed, faded in and out
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px;
+                opacity: hot ? 1 : 0; animate opacity { duration: hot ? Aero.fade-in : Aero.fade-out; }
+                background: @linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 50%, #bee6fd 50%, #a7d9f5 100%); }
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px;
+                opacity: down ? 1 : 0; animate opacity { duration: Aero.fade-in; }
+                background: @linear-gradient(180deg, #e5f4fc 0%, #c4e5f6 50%, #98d1ef 50%, #68b3db 100%); }
     // inner white highlight
     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px; border-width: 1px;
-                border-color: !enabled || touch.pressed ? transparent : primary && !touch.has-hover ? #bfe3ff : #fcfcfc; }
+                border-color: !enabled || down ? transparent : primary && !hot ? #bfe3ff : #fcfcfc;
+                animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; } }
     HorizontalLayout {
         padding-left: 12px; padding-right: 12px;
         Text { text: root.text; color: enabled ? #000000 : #838383; font-size: Aero.font-size; horizontal-alignment: center; vertical-alignment: center; }
@@ -311,15 +354,24 @@ component AeroCheck inherits TouchArea {
                 width: 13px; height: 13px;
                 border-width: 1px;
                 border-color: root.has-hover ? #3c7fb1 : #8e8f8f;
+                animate border-color { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
                 background: #f4f4f4;
                 Rectangle {
                     x: 2px; y: 2px; width: 9px; height: 9px;
-                    background: root.pressed ? @linear-gradient(135deg, #b9e0f6 0%, #f2f9fd 100%)
-                        : root.has-hover ? @linear-gradient(135deg, #cfeaf9 0%, #f4fbfe 100%)
-                        : @linear-gradient(135deg, #cbcfd5 0%, #f6f6f6 100%);
+                    background: @linear-gradient(135deg, #cbcfd5 0%, #f6f6f6 100%);
+                    Rectangle {
+                        opacity: root.has-hover ? 1 : 0; animate opacity { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
+                        background: @linear-gradient(135deg, #cfeaf9 0%, #f4fbfe 100%);
+                    }
+                    Rectangle {
+                        opacity: root.pressed ? 1 : 0; animate opacity { duration: Aero.fade-in; }
+                        background: @linear-gradient(135deg, #b9e0f6 0%, #f2f9fd 100%);
+                    }
                 }
-                // Windows 7's dark blue tick, drawn to the box so it sits centred at any scale
-                if root.checked: Path {
+                // Windows 7's dark blue tick, drawn to the box so it sits centred at any scale; fades in and out
+                Path {
+                    opacity: root.checked ? 1 : 0;
+                    animate opacity { duration: Aero.fade-in; }
                     x: 0; y: 0; width: 13px; height: 13px;
                     viewbox-width: 13; viewbox-height: 13;
                     commands: "M 3 6.5 L 5.5 9 L 10 3.5";
