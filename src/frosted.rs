@@ -1,5 +1,5 @@
 //! Our own glass backdrop, after Figma's Glass effect: what's behind the pane, refracted at its edges, color-split
-//! and frosted. The tint and rim stay in Slint (theme.slint's Glass); this is only the picture under them.
+//! and frosted. The tint and rim stay in Slint (ui/aero.slint's Glass); this is only the picture under them.
 //!   refraction: the pane's height is its shape, blurred (`depth`); each pixel looks outward along the slope,
 //!               `pull` px at the steepest, which bends what's beyond the edge into it, in arcs at the ends
 //!   dispersion: red bends a little less and blue a little more (`split`)

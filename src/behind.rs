@@ -2,11 +2,11 @@
 //! itself). The scene is the whole screen as it is under our window: the desktop wallpaper, then every window
 //! under ours, bottom up, each drawn by itself (PrintWindow) and cut to its visible bounds. Composing it is
 //! costly, so it's kept: rebuilt only when a window under ours appears, goes or moves, and every REFRESH for
-//! what changes inside them, and kept frosted (glass::Frosted): a frame only looks up our spot in it.
+//! what changes inside them, and kept frosted (frosted::Frosted): a frame only looks up our spot in it.
 //! shortcut: desktop icons, other windows' shadows and anything drawn outside a window's own content are missing;
 //! a window that can't draw itself off screen shows black; changes inside windows (video, typing) show up to
-//! REFRESH late. Fine for the lab; the real app would need better.
-use crate::glass::{Frosted, BEST};
+//! REFRESH late.
+use crate::frosted::{Frosted, BEST};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::{Foundation::{HWND, RECT}, Graphics::{Dwm::*, Gdi::*}, Storage::Xps::PrintWindow,
     UI::WindowsAndMessaging::*};

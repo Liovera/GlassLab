@@ -238,12 +238,17 @@ export component Glass inherits Rectangle {
     }
 }
 
+// A Windows 7 window's edge on the glass: dark outer line, light inner line. AeroWindow's frame; a window that
+// draws its own content straight on the glass can use it alone (with backdrop set, GlassLab's own glass)
+export component AeroFrame inherits Glass {
+    rim: #3c3f44;
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-width: 1px; border-color: #ffffffa0; border-radius: 7px; }
+}
+
 // A Windows 7 window, drawn like its standard frame: dark outer line, light inner line, glass frame 6 px wide,
 // 28 px caption (icon, black title, buttons hanging from the top edge), and the content area inside a 1 px edge.
 // drag() fires on a left press on the caption, to start a native window move. The content goes in as children.
-export component AeroWindow inherits Glass {
-    rim: #3c3f44;
-    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-width: 1px; border-color: #ffffffa0; border-radius: 7px; }
+export component AeroWindow inherits AeroFrame {
     in property <string> title;
     in property <image> icon;
     in property <bool> caption: true;       // flyouts have no caption
@@ -395,6 +400,7 @@ export component TButton inherits VerticalLayout {
 }
 
 export { AeroCheck as TCheck }
+export { CaptionButtons }  // for windows with a frame of their own: the Windows 7 caption buttons alone
 
 // A setting row: a checkbox with its caption below
 export component TToggle inherits VerticalLayout {
@@ -405,4 +411,29 @@ export component TToggle inherits VerticalLayout {
     padding-top: 4px; padding-bottom: 4px; spacing: 1px;
     AeroCheck { text: root.label; checked <=> root.checked; toggled => { root.toggled(); } }
     HorizontalLayout { padding-left: 19px; Text { text: root.caption; font-size: Aero.font-size; color: Aero.text2; wrap: word-wrap; } }
+}
+
+// Windows 7's progress bar: a grey glossy trough, the glossy green fill, and the light that sweeps along the fill
+// (a pass every 2.6 s, like the theme's). 15 px tall unless the window sets it.
+export component TProgress inherits Rectangle {
+    in property <float> progress;  // 0..1
+    property <float> glint: mod(animation-tick() / 1ms, 2600) / 2600;
+    height: 15px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: #b2b2b2;
+    background: @linear-gradient(180deg, #f3f3f3 0%, #e5e5e5 50%, #d9d9d9 51%, #ececec 100%);
+    clip: true;
+    Rectangle {
+        x: 1px; y: 1px; height: parent.height - 2px;
+        width: (parent.width - 2px) * clamp(root.progress, 0, 1);
+        border-radius: 2px;
+        clip: true;
+        background: @linear-gradient(180deg, #a9eea6 0%, #5ed657 45%, #16b520 50%, #06b025 80%, #2bc533 100%);
+        Rectangle {
+            width: 40%;
+            x: -self.width + (parent.width + self.width) * root.glint;
+            background: @linear-gradient(90deg, #ffffff00 0%, #ffffff90 50%, #ffffff00 100%);
+        }
+    }
 }

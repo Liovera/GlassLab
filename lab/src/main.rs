@@ -9,9 +9,9 @@
 //!               the caption against ref/win7.png
 //!   --fit       search glass.rs's parameters against Figma's render, and time the costly parts (fit.rs)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-mod capture;
+use glass_lab::behind as capture;  // the glass itself lives in the library now
 mod fit;
-mod glass;
+use glass_lab::frosted as glass;
 use slint::{ComponentHandle, PhysicalPosition, PhysicalSize, SharedPixelBuffer};
 use std::{cell::RefCell, rc::Rc, time::Duration};
 use windows_sys::Win32::{Foundation::POINT, UI::{Input::KeyboardAndMouse::GetAsyncKeyState, WindowsAndMessaging::GetCursorPos}};

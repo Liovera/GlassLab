@@ -6,6 +6,9 @@
 //!   .slint       import { AeroWindow, TButton } from "@aero";
 //! Draw the window with no-frame and a transparent background, call round_corners on its HWND once it's shown, and
 //! start_drag when AeroWindow's caption is pressed.
+pub mod behind;   // what's behind a window, composed by us
+pub mod frosted;  // our own glass backdrop, after Figma's Glass effect (fitted by the lab's --fit)
+
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
 
@@ -79,4 +82,30 @@ pub fn start_drag<C: slint::ComponentHandle + 'static>(c: &C) {
             PostMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION as usize, ((p.y as isize & 0xFFFF) << 16) | (p.x as isize & 0xFFFF));
         }
     });
+}
+
+/// Our own glass, after Figma's (frosted.rs), for a window that stays put (moved only by Windows, not dragged
+/// frame by frame like the lab's): keeps its Glass's backdrop drawn from what's behind it, redrawn as that changes
+/// or the window moves. `set` gets the picture and where it goes (x, y, width, height in the window's logical px),
+/// for Glass's backdrop properties. Use it instead of `round_corners`, whose Windows blur it replaces.
+/// The timer drives it: keep it as long as the window.
+pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, slint::Image, [f32; 4]) + 'static) -> slint::Timer {
+    let w = c.as_weak();
+    let mut behind = behind::Behind::default();
+    let mut drawn = None;
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(16), move || {
+        let Some(c) = w.upgrade() else { return };
+        let Some(h) = hwnd(c.window()) else { return };
+        let now = (c.window().position(), c.window().size());
+        if !behind.refresh(h, false) && drawn == Some(now) { return; }
+        let Some(f) = behind.frosted() else { return };
+        // every other screen pixel, as the lab draws the screen: a quarter of the work, no visible difference
+        let b = frosted::pane(f, now.0.x, now.0.y, now.1.width as usize, now.1.height as usize, &frosted::BEST, 2);
+        let s = c.window().scale_factor();
+        let img = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&b.rgba, b.w as u32, b.h as u32));
+        set(&c, img, [(b.x - now.0.x) as f32 / s, (b.y - now.0.y) as f32 / s, (b.w * 2) as f32 / s, (b.h * 2) as f32 / s]);
+        drawn = Some(now);
+    });
+    timer
 }
