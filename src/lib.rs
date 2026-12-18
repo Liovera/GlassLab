@@ -5,7 +5,7 @@
 //!                slint_build::CompilerConfiguration::new().with_library_paths([("aero".into(), aero.into())].into())
 //!   .slint       import { AeroWindow, TButton } from "@aero";
 //! Draw the window with no-frame and a transparent background, call round_corners on its HWND once it's shown,
-//! own_glass to draw its glass, and start_drag when AeroWindow's caption is pressed.
+//! own_glass to draw its glass, and its dragger (or start_drag, Windows' own move) when AeroWindow's caption is pressed.
 pub mod behind;   // what's behind a window, composed by us
 pub mod frosted;  // our own glass backdrop, after Figma's Glass effect (fitted by the lab's --fit)
 
@@ -65,29 +65,101 @@ pub fn start_drag<C: slint::ComponentHandle + 'static>(c: &C) {
     });
 }
 
-/// Our own glass, after Figma's (frosted.rs), for a window that stays put (moved only by Windows, not dragged
-/// frame by frame like the lab's): keeps its Glass's backdrop drawn from what's behind it, redrawn as that changes
-/// or the window moves. `set` gets the picture and where it goes (x, y, width, height in the window's logical px),
-/// for Glass's backdrop properties (AeroWindow and AeroFrame have them). While the window is hidden it draws nothing.
-/// The timer drives it: keep it as long as the window.
-pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, slint::Image, [f32; 4]) + 'static) -> slint::Timer {
-    let w = c.as_weak();
-    let mut behind = behind::Behind::default();
-    let mut drawn = None;
-    let timer = slint::Timer::default();
-    timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(16), move || {
-        let Some(c) = w.upgrade() else { return };
-        if !c.window().is_visible() { drawn = None; return; }  // hidden (a flyout between uses): nothing to draw
-        let Some(h) = hwnd(c.window()) else { return };
-        let now = (c.window().position(), c.window().size());
-        if !behind.refresh(h, false) && drawn == Some(now) { return; }
-        let Some(f) = behind.frosted() else { return };
+/// What own_glass keeps: what's behind, where the glass was last drawn, and where a drag step moves the window
+#[derive(Default)]
+struct Pane {
+    behind: behind::Behind,
+    drawn: Option<(slint::PhysicalPosition, slint::PhysicalSize)>,
+    going: Option<slint::PhysicalPosition>,  // where the window moves once the frame drawn for it is rendered
+}
+
+/// A window's own glass (own_glass): keep it as long as the window
+pub struct OwnGlass {
+    _redraw: slint::Timer,
+    drag: std::rc::Rc<dyn Fn()>,
+}
+
+impl OwnGlass {
+    /// For the window's caption press (`on_drag`): the window follows the cursor until the left button is let go,
+    /// its glass drawn for every spot as it gets there, as the lab moves. Unlike start_drag (Windows' move), our
+    /// event loop keeps running, so the glass is live all the way and Slint sees the button let go.
+    pub fn dragger(&self) -> impl Fn() + 'static { let d = self.drag.clone(); move || d() }
+}
+
+fn cursor() -> slint::PhysicalPosition {
+    let mut p = windows_sys::Win32::Foundation::POINT { x: 0, y: 0 };
+    unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p); }
+    slint::PhysicalPosition::new(p.x, p.y)
+}
+
+/// Our own glass, after Figma's (frosted.rs): keeps its Glass's backdrop drawn from what's behind the window,
+/// redrawn as that changes or the window moves. `set` gets the picture and where it goes (x, y, width, height in
+/// the window's logical px), for Glass's backdrop properties (AeroWindow and AeroFrame have them). While the window
+/// is hidden it draws nothing. Moved with OwnGlass::dragger, the glass is drawn frame by frame with the window.
+pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, slint::Image, [f32; 4]) + 'static) -> OwnGlass {
+    use std::{cell::RefCell, rc::Rc, time::{Duration, Instant}};
+    let pane = Rc::new(RefCell::new(Pane::default()));
+    // draws the glass for the window at `at`; false while there's nothing behind yet
+    let paint = Rc::new(move |c: &C, p: &mut Pane, at: slint::PhysicalPosition| {
+        let size = c.window().size();
+        let Some(f) = p.behind.frosted() else { return false };
         // every other screen pixel, as the lab draws the screen: a quarter of the work, no visible difference
-        let b = frosted::pane(f, now.0.x, now.0.y, now.1.width as usize, now.1.height as usize, &frosted::BEST, 2);
+        let b = frosted::pane(f, at.x, at.y, size.width as usize, size.height as usize, &frosted::BEST, 2);
         let s = c.window().scale_factor();
         let img = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&b.rgba, b.w as u32, b.h as u32));
-        set(&c, img, [(b.x - now.0.x) as f32 / s, (b.y - now.0.y) as f32 / s, (b.w * 2) as f32 / s, (b.h * 2) as f32 / s]);
-        drawn = Some(now);
+        set(c, img, [(b.x - at.x) as f32 / s, (b.y - at.y) as f32 / s, (b.w * 2) as f32 / s, (b.h * 2) as f32 / s]);
+        p.drawn = Some((at, size));
+        true
     });
-    timer
+    let mover = Rc::new(slint::Timer::default());
+
+    // a drag step's move, as the frame with its glass is drawn: Windows shows both at the same screen refresh
+    let (w, p) = (c.as_weak(), pane.clone());
+    let synced = c.window().set_rendering_notifier(move |state, _| {
+        if !matches!(state, slint::RenderingState::BeforeRendering) { return; }
+        let Some(to) = p.borrow_mut().going.take() else { return };
+        if let Some(c) = w.upgrade() { c.window().set_position(to); }
+    }).is_ok();  // false: the window has a notifier of its own, so steps move at once
+
+    // the rest: what's behind changed, or the window was moved or resized other than by our drag
+    let redraw = slint::Timer::default();
+    let (w, p, m, pt) = (c.as_weak(), pane.clone(), mover.clone(), paint.clone());
+    redraw.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
+        let Some(c) = w.upgrade() else { return };
+        let mut p = p.borrow_mut();
+        if !c.window().is_visible() { p.drawn = None; return; }  // hidden (a flyout between uses): nothing to draw
+        let Some(h) = hwnd(c.window()) else { return };
+        let rebuilt = p.behind.refresh(h, m.running());
+        let now = (c.window().position(), c.window().size());
+        if rebuilt || (!m.running() && p.drawn != Some(now)) { pt(&c, &mut p, now.0); }
+    });
+
+    let w = c.as_weak();
+    let drag = Rc::new(move || {
+        let Some(c) = w.upgrade() else { return };
+        let (from, at) = (cursor(), c.window().position());
+        let (w, p, pt, m) = (w.clone(), pane.clone(), paint.clone(), Rc::downgrade(&mover));
+        let mut last = Instant::now() - Duration::from_secs(1);
+        mover.start(slint::TimerMode::Repeated, Duration::from_millis(4), move || {
+            let Some(c) = w.upgrade() else { return };
+            let now = cursor();
+            let to = slint::PhysicalPosition::new(at.x + now.x - from.x, at.y + now.y - from.y);
+            let mut p = p.borrow_mut();
+            // a step waits for the frame that shows the last one, and for 12 ms: every frame at 60 Hz, every
+            // other at 144 Hz; drawing all 144 cost most of a core for no smoother move
+            if p.going.is_none() && last.elapsed() >= Duration::from_millis(12) && p.drawn.map(|d| d.0) != Some(to) {
+                last = Instant::now();
+                if synced && pt(&c, &mut p, to) {
+                    p.going = Some(to);
+                    c.window().request_redraw();
+                } else {
+                    c.window().set_position(to);
+                }
+            }
+            drop(p);
+            let up = unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(1) } as u16 & 0x8000 == 0;
+            if up { if let Some(m) = m.upgrade() { m.stop(); } }  // VK_LBUTTON let go
+        });
+    });
+    OwnGlass { _redraw: redraw, drag }
 }
