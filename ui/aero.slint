@@ -6,6 +6,10 @@ export global Aero {
     out property <brush> text2: #5a5a5a;
     out property <brush> instruction: #003399;  // Windows 7 "main instruction" blue
     out property <length> font-size: 12px;      // Segoe UI 9 pt
+    // The glass's colour, like Windows 7's window colour: its light bands; the dark ones are the same hue at 48 %
+    // brightness, both at 20 % (Figma's glass: #00b2ff and #00567b). Set it per window (each has its own globals),
+    // from Rust through the exported global or in its init.
+    in-out property <color> tint: #ff1a9c;  // pink
     // hover and press states fade in quickly and out slowly, like Windows 7's
     out property <duration> fade-in: 150ms;
     out property <duration> fade-out: 300ms;
@@ -162,14 +166,15 @@ component CaptionGlow inherits Rectangle {
 component CaptionButtons inherits Rectangle {
     in property <bool> minimizable;
     in property <bool> maximizable;
+    in property <bool> max-button: true;  // false: no maximize button at all, only minimize and close
     in property <string> t-min;
     in property <string> t-max;
     in property <string> t-close;
     callback minimize();
     callback close-window();
     property <bool> small: 1px < 1.24phx;
-    // outline, minimize, divider, maximize, divider, close, outline
-    width: small ? (minimizable ? 103phx : 48phx) : (minimizable ? 128phx : 60phx);
+    // outline, minimize, divider, maximize, divider, close, outline (no maximize: 27 + 1 + 46 + 2, or 34 + 1 + 58 + 2)
+    width: small ? (minimizable ? (max-button ? 103phx : 76phx) : 48phx) : (minimizable ? (max-button ? 128phx : 95phx) : 60phx);
     height: small ? 20phx : 25phx;
     // the light line round it, and the outline: lines only, so the glass shows through the see-through buttons
     // (the light line's top runs above the window, which clips it)
@@ -197,14 +202,14 @@ component CaptionButtons inherits Rectangle {
         border-bottom-left-radius: small ? 2phx : 3phx; border-bottom-right-radius: self.border-bottom-left-radius;
         clip: true;
         min := CaptionButton { x: 0; kind: 0; visible: root.minimizable; label: root.t-min; clicked => { root.minimize(); } }
-        if root.minimizable: Rectangle {
+        if root.minimizable && root.max-button: Rectangle {
             x: min.width; width: 1phx;
             background: small ? @linear-gradient(180deg, #666566aa 2.78%, #807c81bc 8.33%, #7a727aaf 19.44%, #746b73a4 25%, #6f666ca0 30.56%, #676466af 36.11%, #656463b1 41.67%, #5c55589f 47.22%, #31322d96 52.78%, #24201c8a 58.33%, #31302c97 75%, #434546a1 91.67%, #575b56b0 97.22%)
                 : @linear-gradient(180deg, #666666aa 2.17%, #7e7f7fbc 6.52%, #6e706fa4 23.91%, #6a6c6ba1 28.26%, #646665a8 32.61%, #5f6566b1 41.3%, #5a6163a3 45.65%, #3f46489a 50%, #1d272993 54.35%, #1622248a 58.7%, #1a252a90 67.39%, #222b2f93 71.74%, #2a32419b 80.43%, #2f36459e 84.78%, #363e4ca0 89.13%, #3d434ea1 93.48%, #52595cb0 97.83%);
         }
-        max := CaptionButton { x: min.width + 1phx; kind: 1; visible: root.minimizable; label: root.t-max; enabled: root.maximizable; }
+        max := CaptionButton { x: min.width + 1phx; kind: 1; visible: root.minimizable && root.max-button; label: root.t-max; enabled: root.maximizable; }
         if root.minimizable: Rectangle {
-            x: max.x + max.width; width: 1phx;
+            x: root.max-button ? max.x + max.width : min.width; width: 1phx;  // the divider next to close
             background: small ? @linear-gradient(180deg, #976e65ff 2.78%, #94645cf1 8.33%, #945554d4 13.89%, #925551df 19.44%, #91403dcc 30.56%, #8a463dea 36.11%, #873a30e2 47.22%, #7b2210ff 52.78%, #781503f0 63.89%, #741304e4 75%, #781307de 80.56%, #78180ddd 86.11%, #883929f9 97.22%)
                 : @linear-gradient(180deg, #8c7176ff 2.17%, #8a6465f1 6.52%, #885d55db 10.87%, #89594bd9 15.22%, #905a4ddd 19.57%, #7f4b3ecf 28.26%, #7b463edb 32.61%, #7f4b43e9 36.96%, #7a4240e6 41.3%, #82423fe3 45.65%, #6c1f12fd 54.35%, #691909f2 63.04%, #5f1d0add 84.78%, #662213e0 89.13%, #743e2ef9 97.83%);
         }
@@ -212,17 +217,19 @@ component CaptionButtons inherits Rectangle {
     }
 }
 
-// Glass, after the "Frutiger aero glass" Figma file (lab/ref): Windows blurs the desktop behind
-// (common::glass), tinted by a 20 % fill whose hard stops make the slanted bands, with the light's 1 px bright rim.
+// Glass, after the "Frutiger aero glass" Figma file (lab/ref): own_glass draws what's behind, refracted and frosted
+// (the backdrop), tinted by a 20 % fill whose hard stops make the slanted bands, with the light's 1 px bright rim.
 // Stops and angle are measured from Figma's render: its gradient starts 11.7 % in, so 31/71 % land at 42.7/82.7 %.
 export component Glass inherits Rectangle {
-    in property <image> backdrop;     // our own refracted, frosted backdrop (glass_lab); none: Windows' blur shows
+    in property <image> backdrop;     // our own refracted, frosted backdrop (own_glass); none: the desktop shows through, unblurred
     // where the backdrop goes, if not exactly over the glass (glass_lab draws it on the screen's grid)
     in property <length> backdrop-x;
     in property <length> backdrop-y;
     in property <length> backdrop-width;   // 0: the glass's
     in property <length> backdrop-height;
     in property <brush> rim: #ffffff48;
+    property <color> light: Aero.tint.with-alpha(0.2);
+    property <color> dark: Aero.tint.darker(1.07).with-alpha(0.2);  // brightness / 2.07: #00b2ff gives #00567b
     border-radius: 8px;  // matches DWM's rounded corners
     clip: true;
     Image {
@@ -231,7 +238,7 @@ export component Glass inherits Rectangle {
         height: root.backdrop-height > 0 ? root.backdrop-height : root.height;
     }
     Rectangle {
-        background: @linear-gradient(107deg, #00b2ff33 0%, #00b2ff33 11.7%, #00567b33 42.7%, #00b2ff33 42.7%, #00567b33 82.7%, #00b2ff33 82.7%, #00b2ff33 100%);
+        background: @linear-gradient(107deg, root.light 0%, root.light 11.7%, root.dark 42.7%, root.light 42.7%, root.dark 82.7%, root.light 82.7%, root.light 100%);
         border-radius: root.border-radius;
         border-width: 1px;
         border-color: root.rim;
@@ -436,4 +443,25 @@ export component TProgress inherits Rectangle {
             background: @linear-gradient(90deg, #ffffff00 0%, #ffffff90 50%, #ffffff00 100%);
         }
     }
+}
+
+// Text straight on the glass as Windows 7 draws it: black, over the caption title's soft white glow (fitted to
+// lab/ref/win7.png, then toned down a little for longer text: from 3.5 px into the text to 3.5 px short of its end,
+// 1.6 times the font size tall, blurred 16 px, white at 69 %). Sized to its text plus room for the glow; place it by
+// its text with x/y minus `pad`.
+export component GlassText inherits Rectangle {
+    in property <string> text;
+    in property <length> font-size: Aero.font-size;
+    out property <length> pad: self.font-size / 2 + 26px;  // the glow box's overhang (half the font size) and its blur, so nothing of it is cut
+    width: t.preferred-width + 2 * self.pad;
+    height: t.preferred-height + 2 * self.pad;
+    clip: true;
+    // only its shadow shows: the box sits far above, clipped away, and its shadow is moved back down
+    Rectangle {
+        x: root.pad + 3.5px; y: (parent.height - self.height) / 2 - 1000px;
+        width: max(0, t.preferred-width - 7px); height: root.font-size * 1.6;
+        background: white;
+        drop-shadow-offset-y: 1000px; drop-shadow-blur: 16px; drop-shadow-color: #ffffffb0;
+    }
+    t := Text { x: root.pad; y: root.pad; text: root.text; font-size: root.font-size; color: #000000; }
 }

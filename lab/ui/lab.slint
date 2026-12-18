@@ -24,6 +24,7 @@ export component LabWindow inherits Window {
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
     forward-focus: keys;
+    init => { Aero.tint = #00b2ff; }  // Figma's blue: the lab is matched against its file
     changed width => { root.resized(); }
     changed height => { root.resized(); }
 

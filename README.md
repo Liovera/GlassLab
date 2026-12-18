@@ -3,8 +3,8 @@
 Windows 7 Aero for [Slint](https://slint.dev) apps, and a lab to work on it.
 
 - `ui/aero.slint`: the widgets. A glass window frame with Windows 7's caption, title glow and see-through caption buttons
-  (its 96 and 120 dpi sets), the frame alone (`AeroFrame`), command buttons, checkboxes, the progress bar.
-- `src/lib.rs`: the window helpers they need (rounded corners, blur behind, dragging by the caption), and `own_glass`:
+  (its 96 and 120 dpi sets), the frame alone (`AeroFrame`), command buttons, checkboxes, the progress bar, text on the glass (`GlassText`).
+- `src/lib.rs`: the window helpers they need (rounded corners, dragging by the caption), and `own_glass`:
   our own glass after Figma's (`src/frosted.rs`, fitted by the lab), drawn from what's behind the window (`src/behind.rs`).
 - `lab/`: the glass window alone, to work on the effect and the frame quickly, with the references it is matched
   against in `lab/ref`.
