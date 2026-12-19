@@ -3,10 +3,13 @@
 //! under ours, bottom up, each drawn by itself (PrintWindow) and cut to its visible bounds. Composing it is
 //! costly, so it's kept: rebuilt only when a window under ours appears, goes or moves, and every REFRESH for
 //! what changes inside them, and kept frosted (frosted::Frosted): a frame only looks up our spot in it.
+//! Composing takes about 100 ms, so after the first scene it runs on a thread of its own: the window keeps drawing
+//! with the last scene until the new one is in, instead of stopping for it.
 //! shortcut: desktop icons, other windows' shadows and anything drawn outside a window's own content are missing;
 //! a window that can't draw itself off screen shows black; changes inside windows (video, typing) show up to
 //! REFRESH late.
 use crate::frosted::{Frosted, BEST};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
 use windows_sys::Win32::{Foundation::{HWND, RECT}, Graphics::{Dwm::*, Gdi::*}, Storage::Xps::PrintWindow,
     UI::WindowsAndMessaging::*};
@@ -93,17 +96,39 @@ fn compose(under: Vec<(usize, [i32; 4])>) -> Option<Scene> {
     }
 }
 
+/// The composing thread: takes the windows to compose, sends back their scene; it ends with its Behind
+struct Worker { ask: Sender<Vec<(usize, [i32; 4])>>, got: Receiver<Option<Scene>>, busy: bool }
+
+impl Worker {
+    fn new() -> Worker {
+        let (ask, asked) = channel::<Vec<(usize, [i32; 4])>>();
+        let (give, got) = channel();
+        std::thread::spawn(move || { for under in asked { if give.send(compose(under)).is_err() { break; } } });
+        Worker { ask, got, busy: false }
+    }
+}
+
 #[derive(Default)]
-pub struct Behind { scene: Option<Scene> }
+pub struct Behind { scene: Option<Scene>, worker: Option<Worker> }
 
 impl Behind {
     /// Rebuilds the scene when a window under ours appeared, went or moved, or, unless `moving`, every REFRESH.
-    /// True when it was rebuilt.
+    /// True when a new scene is in. The first is composed here, so the window's first frame has its glass; later
+    /// ones on the composing thread, coming in at a later call (about 100 ms on).
     /// A change far from our window (the taskbar sliding, a window moved elsewhere) waits for REFRESH; one near it
     /// rebuilds at once, but at most every SOON, as an animation under the glass would rebuild every frame.
     pub fn refresh(&mut self, h: HWND, moving: bool) -> bool {
         const SOON: Duration = Duration::from_millis(250);
         const REACH: i32 = 64;  // how far from its edge the glass's blur and bend take pixels from
+        // a scene the thread finished
+        let mut new = false;
+        if let Some(w) = self.worker.as_mut().filter(|w| w.busy) {
+            if let Ok(s) = w.got.try_recv() {
+                w.busy = false;
+                if let Some(s) = s { self.scene = Some(s); new = true; }
+            }
+        }
+        if self.worker.as_ref().is_some_and(|w| w.busy) { return false; }
         let now = under(h);
         let stale = match (&self.scene, rect(h)) {
             (None, _) => true,
@@ -118,8 +143,13 @@ impl Behind {
                 ((reordered || changed.any(|e| near(&e))) && age > SOON) || (s.under != now || !moving) && age > REFRESH
             }
         };
-        if stale { self.scene = compose(now); }
-        stale
+        if !stale { return new; }
+        if self.scene.is_none() { self.scene = compose(now); return self.scene.is_some(); }
+        // what it's composing counts as built now, so the checks above wait for it
+        if let Some(s) = self.scene.as_mut() { s.under = now.clone(); s.built = Instant::now(); }
+        let w = self.worker.get_or_insert_with(Worker::new);
+        w.busy = w.ask.send(now).is_ok();
+        new
     }
 
     /// What's behind, frosted

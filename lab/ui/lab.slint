@@ -1,5 +1,5 @@
 // Glass lab: just the Aero frame from ui/aero.slint, resizable, to work on the glass quickly.
-import { Aero, AeroWindow, Glass, TButton, TCheck } from "../../ui/aero.slint";
+import { Aero, AeroWindow, Glass, TButton, TCheck, TRadio, TSlider, TNav } from "../../ui/aero.slint";
 
 export component LabWindow inherits Window {
     callback drag();
@@ -20,7 +20,7 @@ export component LabWindow inherits Window {
     no-frame: true;
     background: transparent;
     preferred-width: 480px;
-    preferred-height: 300px;
+    preferred-height: 360px;
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
     forward-focus: keys;
@@ -40,6 +40,11 @@ export component LabWindow inherits Window {
                 padding: 16px; spacing: 10px; alignment: start;
                 Text { text: "Drag or resize this window over different backgrounds."; color: Aero.instruction; font-size: 16px; wrap: word-wrap; }
                 TCheck { text: "A checkbox"; checked: true; }
+                HorizontalLayout { spacing: 4px; alignment: start; TNav { label: "Back"; } TNav { label: "Forward"; forward: true; enabled: false; } }
+                HorizontalLayout { spacing: 16px; alignment: start;
+                    r1 := TRadio { text: "Text"; checked: true; toggled => { r2.checked = false; } }
+                    r2 := TRadio { text: "Other"; toggled => { r1.checked = false; } } }
+                TSlider { value: 60; }
                 HorizontalLayout {
                     alignment: end; spacing: 8px;
                     TButton { text: "Glass only"; primary: true; clicked => { root.glass-only = true; keys.focus(); } }

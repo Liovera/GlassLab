@@ -1,4 +1,5 @@
 // Windows 7 Aero widgets, drawn here.
+// Buttons, radio buttons, the trackbar and the back/forward buttons follow lab/ref/w7 (the user's Windows 7 svgs).
 // Aero values follow Windows 7's Aero theme: glossy two-tone buttons, blue hover, 13 px checkboxes, Segoe UI 9 pt.
 
 export global Aero {
@@ -327,19 +328,19 @@ component AeroButton inherits Rectangle {
     border-width: 1px;
     property <bool> hot: enabled && touch.has-hover;
     property <bool> down: enabled && touch.pressed;
-    border-color: !enabled ? #adb2b5 : down ? #2c628b : hot ? #3c7fb1 : primary ? #3399ff : #707070;
+    border-color: !enabled ? #adb2b5 : down ? #2c628b : hot ? #3c7fb1 : primary ? #3399ff : #757575;
     animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; }
-    background: !enabled ? #f4f4f4 : @linear-gradient(180deg, #f2f2f2 0%, #ebebeb 50%, #dddddd 50%, #cfcfcf 100%);
+    background: !enabled ? #f4f4f4 : @linear-gradient(180deg, #ebebeb 43.7%, #d2d2d2 48.9%, #e2e2e2 83.5%);
     // hover and pressed, faded in and out
     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px;
                 opacity: hot ? 1 : 0; animate opacity { duration: hot ? Aero.fade-in : Aero.fade-out; }
-                background: @linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 50%, #bee6fd 50%, #a7d9f5 100%); }
+                background: @linear-gradient(180deg, #e4f4fd 45.8%, #c7e9fb 46.4%); }
     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px;
                 opacity: down ? 1 : 0; animate opacity { duration: Aero.fade-in; }
                 background: @linear-gradient(180deg, #e5f4fc 0%, #c4e5f6 50%, #98d1ef 50%, #68b3db 100%); }
-    // inner white highlight
+    // inner highlight: light at rest, cyan on hover
     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px; border-width: 1px;
-                border-color: !enabled || down ? transparent : primary && !hot ? #bfe3ff : #fcfcfc;
+                border-color: !enabled || down ? transparent : hot ? #24cffd : primary ? #bfe3ff : #f5f5f5;
                 animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; } }
     HorizontalLayout {
         padding-left: 12px; padding-right: 12px;
@@ -396,6 +397,133 @@ component AeroCheck inherits TouchArea {
         if root.text != "": Text { text: root.text; font-size: Aero.font-size; color: Aero.text; vertical-alignment: center; wrap: word-wrap; }
     }
 }
+// Windows 7's radio button, from lab/ref/w7/Radio Button_*.svg at 13 px: a grey ring round a grey dome, blue on
+// hover and darker blue pressed, with the teal dot when checked. The whole row is the click target.
+component AeroRadio inherits TouchArea {
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled();  // it was clicked into checked
+    accessible-role: radio-button;
+    accessible-checked: checked;
+    accessible-label: text;
+    clicked => { if (!root.checked) { root.checked = true; root.toggled(); } }
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 13px; height: 13px; border-radius: 6.5px;
+                border-width: 1px;
+                border-color: root.has-hover || root.pressed ? #6f95ab : #a6a6a6;
+                animate border-color { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
+                background: #c4c4c4;
+                Rectangle {
+                    x: 1px; y: 1px; width: 11px; height: 11px; border-radius: 5.5px;
+                    background: @radial-gradient(circle, #eeeeee 0%, #b6b7bc 100%);
+                    Rectangle { border-radius: parent.border-radius; opacity: root.has-hover && !root.pressed ? 1 : 0;
+                                animate opacity { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
+                                background: @radial-gradient(circle, #e0f4fe 0%, #8bd2ff 100%); }
+                    Rectangle { border-radius: parent.border-radius; opacity: root.pressed ? 1 : 0; animate opacity { duration: Aero.fade-in; }
+                                background: @radial-gradient(circle, #c7ecff 13.5%, #4fb5ff 100%); }
+                    Rectangle { border-radius: parent.border-radius; border-width: 1px;
+                                border-color: root.has-hover || root.pressed ? #c6e9ff : #eaeaea; }
+                }
+                Rectangle {
+                    width: 7px; height: 7px; border-radius: 3.5px;
+                    opacity: root.checked ? 1 : 0; animate opacity { duration: Aero.fade-in; }
+                    border-width: 1px; border-color: #2f5f7b;
+                    background: @linear-gradient(143deg, #78ccdc 28%, #126288 64%);
+                }
+            }
+        }
+        if root.text != "": Text { text: root.text; font-size: Aero.font-size; color: Aero.text; vertical-alignment: center; wrap: word-wrap; }
+    }
+}
+
+// Windows 7's trackbar, from lab/ref/w7/Dial Slider.svg: a thin groove with a dark top edge, the light thumb
+// pointing down at the tick marks; blue on hover. Drag or click anywhere on it.
+export component TSlider inherits Rectangle {
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <int> ticks: 13;  // marks under the groove, ends included; 0: none
+    in property <bool> enabled: true;
+    in-out property <float> value;
+    callback changed(float);
+    min-width: 60px;
+    height: 22px;
+    accessible-role: slider;
+    accessible-value: value;
+    accessible-value-minimum: minimum;
+    accessible-value-maximum: maximum;
+    property <float> frac: (clamp(value, minimum, maximum) - minimum) / max(0.0001, maximum - minimum);
+    property <bool> hot: enabled && (touch.has-hover || touch.pressed);
+    // groove
+    Rectangle { x: 4px; y: 5px; width: parent.width - 8px; height: 3px; background: #00000012;
+                Rectangle { height: 1px; y: 0; background: #00000073; } }
+    for i in (root.ticks > 1 ? root.ticks : 0): Rectangle {
+        x: 4px + (root.width - 9px) * i / (root.ticks - 1); y: 18px; width: 1px;
+        height: i == 0 || i == root.ticks - 1 ? 4px : 3px;
+        background: #00000033;
+    }
+    Path {
+        x: (root.width - 9px) * root.frac; y: 0; width: 9px; height: 15px;
+        viewbox-width: 9; viewbox-height: 15;
+        commands: "M 1 2 C 1 1.448 1.448 1 2 1 H 7 C 7.552 1 8 1.448 8 2 V 10.625 L 4.5 14 L 1 10.625 V 2 Z";
+        fill: !root.enabled ? #f4f4f4 : root.hot ? @linear-gradient(180deg, #e4f4fd 0%, #a7d9f5 76%) : @linear-gradient(180deg, #ffffff 0%, #d3d2d2 76%);
+        stroke: root.hot ? #3c7fb1 : #00000066;
+        stroke-width: 1px;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        function set(x: length) {
+            root.value = root.minimum + clamp((x - 4.5px) / max(1px, root.width - 9px), 0, 1) * (root.maximum - root.minimum);
+            root.changed(root.value);
+        }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.set(self.mouse-x); } }
+        moved => { if (self.pressed) { self.set(self.mouse-x); } }
+    }
+}
+
+// Windows 7's round blue back and forward buttons (Explorer's), from lab/ref/w7/Navigation Buttons.svg: a glossy orb
+// lit from below, a white arrow with a soft shadow; brighter on hover, grey when disabled.
+export component TNav inherits Rectangle {
+    in property <bool> forward;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback clicked();
+    width: 25px; height: 26px;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.clicked(); }
+    property <bool> hot: enabled && touch.has-hover;
+    border-radius: 12.5px;
+    clip: true;
+    background: #021f67;
+    // lit from the bottom edge: the svg's radial gradient, centred there
+    Rectangle { x: (parent.width - self.width) / 2; y: parent.height - self.height / 2; width: 51px; height: 51px;
+                background: @radial-gradient(circle, #7bf4ff 7%, #0c8adb 27%, #104785 41%, #021f67 52%); }
+    Rectangle { opacity: root.hot ? 1 : 0; animate opacity { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
+                x: (parent.width - self.width) / 2; y: parent.height - self.height / 2; width: 51px; height: 51px;
+                background: @radial-gradient(circle, #b8fbff 10%, #2aa8f0 30%, #1a5fa8 45%, #0a2f80 60%); }
+    // the gloss on the top half
+    Rectangle { x: 3px; y: 1px; width: parent.width - 6px; height: 12px; border-radius: 6px;
+                background: @linear-gradient(180deg, #ffffffc0 0%, #ffffff30 100%); }
+    Rectangle { border-radius: parent.border-radius; border-width: 1px; border-color: #172a61; }
+    // the arrow, over its shadow
+    for shadow in [true, false]: Path {
+        width: 25px; height: 26px; viewbox-width: 25; viewbox-height: 26;
+        commands: root.forward ? "M 6 13.1 H 16.5 M 12.7 8 L 18 13.1 L 12.9 18" : "M 19 13.1 H 8.5 M 12.3 8 L 7 13.1 L 12.1 18";
+        stroke: shadow ? #00000040 : @linear-gradient(180deg, #ffffff 49%, #cfcfcf 80%);
+        stroke-width: shadow ? 5.5px : 3.5px;
+        stroke-line-cap: round;
+        fill: transparent;
+    }
+    Rectangle { border-radius: parent.border-radius; visible: !root.enabled; background: #d4d4d4c8; }
+    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
 export component TButton inherits VerticalLayout {
     alignment: center;  // keeps Windows 7's 23 px button height inside taller rows
     horizontal-stretch: 0;
@@ -406,7 +534,7 @@ export component TButton inherits VerticalLayout {
     AeroButton { text: root.text; primary: root.primary; enabled: root.enabled; clicked => { root.clicked(); } }
 }
 
-export { AeroCheck as TCheck }
+export { AeroCheck as TCheck, AeroRadio as TRadio }
 export { CaptionButtons }  // for windows with a frame of their own: the Windows 7 caption buttons alone
 
 // A setting row: a checkbox with its caption below

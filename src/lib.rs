@@ -4,10 +4,13 @@
 //!   build.rs     let aero = std::env::var("DEP_GLASS_LAB_UI").unwrap();  // ui/aero.slint, from Cargo's checkout
 //!                slint_build::CompilerConfiguration::new().with_library_paths([("aero".into(), aero.into())].into())
 //!   .slint       import { AeroWindow, TButton } from "@aero";
+//!   Cargo.toml   [profile.dev.package.glass_lab] opt-level = 3   (the glass's pixel loops crawl unoptimized, and a
+//!                library's own profile settings don't reach the app that uses it)
 //! Draw the window with no-frame and a transparent background, call round_corners on its HWND once it's shown,
 //! own_glass to draw its glass, and its dragger (or start_drag, Windows' own move) when AeroWindow's caption is pressed.
 pub mod behind;   // what's behind a window, composed by us
 pub mod frosted;  // our own glass backdrop, after Figma's Glass effect (fitted by the lab's --fit)
+pub mod web;      // the same Aero, and its glass, for a web page in a window we don't own (VODKA's launcher)
 
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;
@@ -34,6 +37,19 @@ pub fn round_corners(h: HWND) {
         let d = (16 * GetDpiForWindow(h).max(96) / 96) as i32;  // 8 px radius, like the frame's drawn border
         // The system owns the region once it's set
         SetWindowRgn(h, CreateRoundRectRgn(0, 0, r.right - r.left + 1, r.bottom - r.top + 1, d, d), 1);
+    }
+}
+
+/// For a frameless window we don't own (a Tauri app's): with WS_SYSMENU left on, Windows still draws its own caption
+/// buttons over the window's top right corner while the mouse is there. Takes WS_SYSMENU away (minimize, maximize and
+/// snapping keep working; Alt+Space's menu goes) when it's on, as the app may set it again: cheap enough to call often.
+pub fn no_native_caption(h: HWND) {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    unsafe {
+        let style = GetWindowLongPtrW(h, GWL_STYLE);
+        if style & WS_SYSMENU as isize == 0 { return; }
+        SetWindowLongPtrW(h, GWL_STYLE, style & !(WS_SYSMENU as isize));
+        SetWindowPos(h, std::ptr::null_mut(), 0, 0, 0, 0, SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 }
 
