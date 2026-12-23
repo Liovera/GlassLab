@@ -229,6 +229,13 @@ input[type="checkbox"]:not([role="switch"]):checked{background:var(--aero-tick) 
  width:9px!important;height:15px!important;margin-top:-6.5px!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;
  background:var(--aero-thumb) center/9px 15px no-repeat!important}
 .slider-input:hover::-webkit-slider-thumb{background-image:var(--aero-thumb-hot)!important}
+/* the same for Firefox, which drops a whole rule over a name it doesn't know; it centres the thumb itself */
+.slider-input::-moz-range-track{box-sizing:border-box;
+ height:4px!important;border-radius:1px!important;border:1px solid!important;border-color:#000 #1d2a3f #4d6688!important;background:linear-gradient(180deg,#02060f,#0c1a33)!important;box-shadow:none!important}
+.slider-input::-moz-range-thumb{
+ width:9px!important;height:15px!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;
+ background:var(--aero-thumb) center/9px 15px no-repeat!important}
+.slider-input:hover::-moz-range-thumb{background-image:var(--aero-thumb-hot)!important}
 
 /* ---- progress bars: glossy blue in a black trough ---- */
 .progress-track{height:12px!important;border:1px solid #000;border-radius:6px!important;background:linear-gradient(180deg,#000,#1d2129)!important;box-shadow:0 0 0 1px #ffffff1c}
@@ -295,11 +302,11 @@ input[type="checkbox"]:not([role="switch"]):checked{background:var(--aero-tick) 
 .btn.primary.btn-launch svg{pointer-events:auto!important;cursor:pointer}
 .btn.primary.btn-launch:disabled svg{cursor:default}
 .btn.primary.btn-launch svg>*{display:none}
-.btn.primary.btn-launch:hover:not(:disabled) svg{background-position:56% 50%,0 -44px;box-shadow:0 0 16px #9cf04ab0;transition-duration:.15s}
+.btn.primary.btn-launch:hover:not(:disabled) svg{background-position:var(--glyph,56% 50%),0 -44px;box-shadow:0 0 16px #9cf04ab0;transition-duration:.15s}
 .btn.primary.btn-launch:hover:not(:disabled){text-shadow:0 0 10px #b4ff6a,0 1px 1px #000}
-.btn.primary.btn-launch:active:not(:disabled) svg{background-position:56% 50%,0 -88px}
-/* running: the orb turns red with a stop square; unavailable: grey */
-.btn.primary.btn-launch.is-running svg{background:linear-gradient(#fff,#d8d8d8) center/14px 14px no-repeat,var(--ax-orb) 0 0/44px 132px no-repeat;filter:hue-rotate(-95deg) saturate(1.4);box-shadow:0 0 12px #ff5a3c90}
+.btn.primary.btn-launch:active:not(:disabled) svg{background-position:var(--glyph,56% 50%),0 -88px}
+/* running: the orb, and its glow, turn red, with a stop square in the middle; unavailable: grey */
+.btn.primary.btn-launch.is-running svg{--glyph:50% 50%;background:linear-gradient(#fff,#d8d8d8) var(--glyph)/14px 14px no-repeat,var(--ax-orb) 0 0/44px 132px no-repeat;filter:hue-rotate(-95deg) saturate(1.4)}
 .btn.primary.btn-launch:disabled svg{filter:grayscale(1) brightness(.75);box-shadow:none}
 .btn.primary.btn-launch:disabled{color:#8a9bb5!important;text-shadow:0 1px 1px #000}
 /* more launch options: AeroXP's small dark arrow orb */
@@ -396,8 +403,8 @@ input[type="checkbox"]:not([role="switch"]):checked{background:var(--aero-tick) 
 
 /* ---- the light ribbons (glass.js): over the page's own background, under everything on it ---- */
 .app-frame .canvas{isolation:isolate}
-#aero-rays{position:absolute;z-index:-1;pointer-events:none;width:100%;height:100%;inset:0;mix-blend-mode:screen}
-.app-frame .canvas:has(>#aero-rays){position:relative}
+#aero-rays{position:sticky;top:0;z-index:-1;height:0;pointer-events:none;mix-blend-mode:screen}
+#aero-rays canvas{position:absolute}
 .row-tag[data-aero-tag="green"]{border-color:#1f4a05;color:#fff!important;background:linear-gradient(180deg,#c4f08a 0%,#76b900 48%,#4f8a00 52%,#69a812 100%)!important}
 
 /* ---- setting rows: the hovered (focused) one hot-tracked like a Windows 7 list item, a light glass box with a blue rim;

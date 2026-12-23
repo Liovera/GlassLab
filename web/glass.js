@@ -90,8 +90,12 @@
   // that moment) while the wave's frame closes from the window to the page area; 4.9-6.0 s the backdrop dissolves to
   // the page; 5.6-6.5 s the real ribbons fade in under the strands as they fade out. Its style comes with it: the
   // page's sheets (aero.css included) arrive later.
+  // The GPU draws all of it in one WebGL canvas: the backdrop, and the strands and the haze under them as strips whose
+  // shader softens them. As 2D canvas strokes, each with a blur filter, it ran at 6 to 20 fps.
   function intro() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const c = document.createElement('canvas'), gl = c.getContext('webgl', { antialias: false });
+    if (!gl) return;
     const T = { wave: [0.85, 2.1], logoIn: [2.3, 3.1], sky: [2.5, 4.3], logoOut: [3.8, 4.5], glide: [4.2, 5.8], reveal: [4.9, 6.0], hand: [5.6, 6.5] };
     raysIn = 0;
     const css = `#aero-intro{position:fixed;inset:0;z-index:2147483000;cursor:default;user-select:none}
@@ -103,11 +107,47 @@
     el.id = 'aero-intro';
     const style = document.createElement('style');
     style.textContent = css;
-    const c = document.createElement('canvas'), mark = document.createElement('div');
+    const mark = document.createElement('div');
     el.append(style, c, mark);
     const put = () => document.documentElement ? document.documentElement.appendChild(el) : requestAnimationFrame(put);
     put();
-    const x = c.getContext('2d');
+    const program = (vert, frag) => {
+      const p = gl.createProgram();
+      [[gl.VERTEX_SHADER, vert], [gl.FRAGMENT_SHADER, 'precision highp float;' + frag]]
+        .forEach(([type, src]) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); gl.attachShader(p, sh); });
+      gl.bindAttribLocation(p, 0, 'p'); gl.bindAttribLocation(p, 1, 'c');
+      gl.linkProgram(p);
+      return p;
+    };
+    // the backdrop: black, with Aero blue glowing down from the top and a paler light up from the bottom, as strong as
+    // `k.x`, both as solid as `k.y`: one over the other they hide the page a little longer
+    const sheet = program('attribute vec3 p; void main() { gl_Position = vec4(p.xy, 0, 1); }', `uniform vec2 size, k;
+void main() { vec2 at = vec2(gl_FragCoord.x - size.x * .5, size.y - gl_FragCoord.y) / size.y;
+  float d = length(at + vec2(0, .25)) / 1.1, up = max(0., 1. - length(at - vec2(0, 1.35)) / .95) * .667;
+  vec3 mid = vec3(18, 61, 120), blue = d < .55 ? mix(vec3(58, 127, 208), mid, d / .55) : mix(mid, vec3(6, 24, 51), min(1., (d - .55) / .45));
+  float glow = k.x * k.y; gl_FragColor = vec4(mix(blue, vec3(127, 169, 214), up) / 255. * glow, 1. - (1. - k.y) * (1. - glow)); }`);
+    // a line's light at `d` px from its middle: its width w blurred by a gaussian of sigma s (and by the pixel's own size)
+    const lines = program(`attribute vec3 p; attribute vec3 c; uniform vec2 size; varying float d; varying vec3 col;
+void main() { d = p.z; col = c; gl_Position = vec4(p.xy / size * vec2(2, -2) + vec2(-1, 1), 0, 1); }`, `varying float d; varying vec3 col; uniform vec2 ws;
+float erf(float x) { float a = abs(x), t = 1. + a * (.278393 + a * (.230389 + a * (.000972 + a * .078108))); t *= t; return sign(x) * (1. - 1. / (t * t)); }
+void main() { float s = 1.41421 * sqrt(ws.y * ws.y + .083), h = ws.x * .5; gl_FragColor = vec4(col * .5 * (erf((h + d) / s) + erf((h - d) / s)), 0); }`);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, 12 * i); }
+    const uniform = (p, n) => gl.getUniformLocation(p, n), uWs = uniform(lines, 'ws'), uK = uniform(sheet, 'k'), sizes = [sheet, lines].map(p => [p, uniform(p, 'size')]);
+    const corners = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1].flatMap((v, i) => i % 2 ? [v, 0, 0, 0, 0] : v));
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.enable(gl.SCISSOR_TEST);   // light adds up; with alpha 0, over the backdrop too
+    // a line through `pts` ([x, y] in px), `width` px wide and blurred by `soft`; light(x): its colour there times its alpha
+    const line = (pts, width, soft, light) => {
+      const v = new Float32Array(pts.length * 12), reach = width / 2 + 3 * soft + 1;
+      pts.forEach(([px, py], i) => {
+        const [ax, ay] = pts[Math.max(0, i - 1)], [bx, by] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1;
+        const nx = (ay - by) / l * reach, ny = (bx - ax) / l * reach, col = light(px);
+        v.set([px + nx, py + ny, reach, ...col, px - nx, py - ny, -reach, ...col], i * 12);
+      });
+      gl.uniform2f(uWs, width, soft);
+      gl.bufferData(gl.ARRAY_BUFFER, v, gl.STREAM_DRAW);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, pts.length * 2);
+    };
     const ramp = (t, [a, b]) => Math.min(1, Math.max(0, (t - a) / (b - a)));
     const ease = k => k * k * (3 - 2 * k);
     const mix = (a, b, m) => a + (b - a) * m;
@@ -122,46 +162,33 @@
       if (gone) return;
       const t = (now - start) / 1000, rt = now / 1000;   // the intro's time, and the ribbons' (as #aero-rays draws them)
       if (t > T.hand[1]) return end();
-      // full size: thin strands break up into dots at half size, and it only runs for seconds
       const w = innerWidth, h = innerHeight;
-      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); for (const [p, u] of sizes) { gl.useProgram(p); gl.uniform2f(u, w, h); } }
       const glide = ease(ramp(t, T.glide)), reveal = ease(ramp(t, T.reveal)), hand = ease(ramp(t, T.hand));
       // where the ribbons live: the page area (the whole window until the page has one)
       const host = document.querySelector('.app-frame .canvas');
       const r = host ? host.getBoundingClientRect() : { left: 0, top: 0, width: w, height: h };
-      x.globalCompositeOperation = 'source-over';
-      x.clearRect(0, 0, w, h);
-      // the backdrop: black, with Aero blue glowing down from the top and a paler light up from the bottom; dissolves
-      x.globalAlpha = 1 - reveal;
-      x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+      raysIn = skipAt ? Math.max(hand, Math.min(1, (now - skipAt) / 250)) : hand;   // skipped: they fade in as it fades out
+      requestAnimationFrame(draw);
       const sky = ease(ramp(t, T.sky));
-      if (sky) {
-        x.globalAlpha = sky * (1 - reveal);
-        let g = x.createRadialGradient(w * 0.5, -h * 0.25, 0, w * 0.5, -h * 0.25, h * 1.1);
-        g.addColorStop(0, '#3a7fd0'); g.addColorStop(0.55, '#123d78'); g.addColorStop(1, '#061833');
-        x.fillStyle = g; x.fillRect(0, 0, w, h);
-        g = x.createRadialGradient(w * 0.5, h * 1.35, 0, w * 0.5, h * 1.35, h * 0.95);
-        g.addColorStop(0, '#7fa9d6aa'); g.addColorStop(1, '#7fa9d600');
-        x.fillStyle = g; x.fillRect(0, 0, w, h);
-      }
-      x.globalAlpha = 1;
       const wave = ease(ramp(t, T.wave)) * (0.75 + 0.25 * sky);
-      x.globalCompositeOperation = 'lighter';
       // the frame the strands draw in closes from the window to the page area, where the ribbons are clipped
-      x.save();
-      x.beginPath();
-      x.rect(mix(0, r.left, glide), mix(0, r.top, glide), mix(w, r.width, glide), mix(h, r.height, glide));
-      x.clip();
+      const bottom = mix(h, r.top + r.height, glide), left = mix(0, r.left, glide);
+      gl.scissor(0, 0, w, h);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      if (reveal < 1) {   // it dissolves to the page
+        gl.useProgram(sheet);
+        gl.uniform2f(uK, sky, 1 - reveal);
+        gl.bufferData(gl.ARRAY_BUFFER, corners, gl.STREAM_DRAW);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      gl.useProgram(lines);
+      gl.scissor(left, h - bottom, mix(w, r.left + r.width, glide) - left, bottom - mix(0, r.top, glide));
       // a soft haze under the wave, gone as it parts into the ribbons
       if (glide < 1) {
-        x.filter = 'blur(' + Math.round(h * 0.03) + 'px)';
-        x.strokeStyle = `rgba(190,215,240,${0.10 * wave * (1 - glide)})`; x.lineWidth = h * 0.05;
-        x.beginPath();
-        for (let i = 0; i <= 48; i++) { const u = i / 48; i ? x.lineTo(u * w, base(u, t) * h) : x.moveTo(0, base(u, t) * h); }
-        x.stroke();
+        const a = 0.10 * wave * (1 - glide), col = [0.75 * a, 0.84 * a, 0.94 * a];
+        line(Array.from({ length: 49 }, (_, i) => [i / 48 * w, base(i / 48, t) * h]), h * 0.05, h * 0.03, () => col);
       }
-      // as they hand over, the threads soften and widen into the ribbons' blurred bands, so the two look alike
-      x.filter = 'blur(' + (mix(0.4, 1.2, glide) + 5 * hand) + 'px)';
       for (let k = 0; k < STRANDS; k++) {
         // each strand its own swing, width of swing and speed, so they cross over each other (the bundle thicker at left)
         const ph = k * 0.71, amp = 0.010 + 0.035 * ((k * 37) % 11) / 10, freq = 2.2 + 0.23 * ((k * 5) % 9);
@@ -171,27 +198,20 @@
         // fills it) once there, its colour going from white to the ribbon's blue
         const a = (0.10 + 0.10 * ((k * 53) % 7) / 6) * wave, f = R.fade * 0.55;
         const x0 = mix(0, r.left - 0.1 * r.width, glide), x1 = mix(w, r.left + 1.1 * r.width, glide);
-        const along = x.createLinearGradient(x0, 0, x1, 0);
-        const col = (m, v) => `rgba(${Math.round(mix(235, 130 + 40 * m, glide))},${Math.round(mix(242, 195 + 25 * m, glide))},255,${v * (1 - hand)})`;
-        along.addColorStop(0, col(0, mix(a * 0.6, 0, glide)));
-        along.addColorStop(0.35, col(0, mix(a * 0.8, f, glide)));
-        along.addColorStop(0.75, col(1, mix(a * 1.1, f * 0.8, glide)));
-        along.addColorStop(1, col(1, mix(a * (1 + sky), 0, glide)));
-        x.strokeStyle = along; x.lineWidth = mix(1.3, 1.6, glide) + 7 * hand;
-        x.beginPath();
-        for (let i = 0; i <= N; i++) {
+        const stops = [[0, 0, mix(a * 0.6, 0, glide)], [0.35, 0, mix(a * 0.8, f, glide)], [0.75, 1, mix(a * 1.1, f * 0.8, glide)], [1, 1, mix(a * (1 + sky), 0, glide)]];
+        const light = px => {
+          const u = Math.min(1, Math.max(0, (px - x0) / (x1 - x0))), i = u < 0.35 ? 0 : u < 0.75 ? 1 : 2;
+          const [p, m0, v0] = stops[i], [q, m1, v1] = stops[i + 1], n = (u - p) / (q - p), m = mix(m0, m1, n), v = mix(v0, v1, n) * (1 - hand);   // out over the real ribbons
+          return [mix(235, 130 + 40 * m, glide) / 255 * v, mix(242, 195 + 25 * m, glide) / 255 * v, v];
+        };
+        // as they hand over, the threads soften and widen into the ribbons' blurred bands, so the two look alike
+        line(Array.from({ length: N + 1 }, (_, i) => {
           const u = i / N, wy = (base(u, t) + amp * (1.15 - 0.4 * u) * Math.sin(u * freq + ph + t * (0.25 + k * 0.03))) * h;
           const [fx, fy] = bezier(curve, u);
-          const px = mix(u * w, r.left + fx * r.width, glide), py = mix(wy, r.top + fy * r.height, glide);
-          i ? x.lineTo(px, py) : x.moveTo(px, py);
-        }
-        x.stroke();
+          return [mix(u * w, r.left + fx * r.width, glide), mix(wy, r.top + fy * r.height, glide)];
+        }), mix(1.3, 1.6, glide) + 7 * hand, mix(0.4, 1.2, glide) + 5 * hand, light);
       }
-      x.restore();
-      x.filter = 'none';
       mark.style.opacity = ease(ramp(t, T.logoIn)) * (1 - ease(ramp(t, T.logoOut)));
-      raysIn = skipAt ? Math.max(hand, Math.min(1, (now - skipAt) / 250)) : hand;   // skipped: they fade in as it fades out
-      requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
     // the key that skips it does nothing else: the page has shortcuts of its own
@@ -209,51 +229,60 @@
   // out on its own slow cycle (as in Media Center's background), the bands adding up where they cross. Drawn at half
   // size and stretched, which softens them, at 30 frames a second, and not while the page is hidden.
   function rays() {
-    const c = document.createElement('canvas');
-    c.id = 'aero-rays';
+    // #aero-rays takes no room and sticks to the page area's top (aero.css), so the browser itself holds the ribbons
+    // still as the page scrolls: moved from here by scrollTop, they trailed a frame behind and shook in Firefox
+    const pin = document.createElement('div'), c = document.createElement('canvas');
+    pin.id = 'aero-rays';
+    pin.append(c);
     const x = c.getContext('2d');
-    let last = 0, top = 0;
+    // the bands are drawn at a quarter of c's size and the threads together, so that blurring them costs little
+    const [soft, thin] = [0, 0].map(() => document.createElement('canvas').getContext('2d')), Q = 4;
+    let last = 0;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const draw = now => {
       requestAnimationFrame(draw);
       if (document.hidden || window.aeroPaused) return;
-      // the page area scrolls, the ribbons stay
-      const s = c.parentElement?.scrollTop ?? 0;
-      if (s !== top) { top = s; c.style.transform = 'translateY(' + s + 'px)'; }
-      // every frame while the intro hands over (it's drawing the same ribbons over them), else 30 a second
-      if (raysIn === 1 && now - last < 33) return;
-      last = now;
+      c.style.opacity = raysIn;
+      // 30 a second, and none behind the intro but the first, which has everything ready for the hand-over
+      if (last && (!raysIn || now - last < 33)) return;
       const host = document.querySelector('.app-frame .canvas');
       if (!host) return;
-      if (c.parentElement !== host) host.prepend(c);   // the page may rebuild it
+      last = now;
+      if (pin.parentElement !== host) host.prepend(pin);   // the page may rebuild it
       const w = Math.ceil(host.clientWidth / 2), h = Math.ceil(host.clientHeight / 2);
       if (!w || !h) return;
-      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      if (c.width !== w || c.height !== h) {
+        c.width = thin.canvas.width = w; c.height = thin.canvas.height = h;
+        soft.canvas.width = Math.ceil(w / Q); soft.canvas.height = Math.ceil(h / Q);
+        const p = getComputedStyle(host);   // the pin sits inside the page area's padding, the ribbons cover it too
+        Object.assign(c.style, { left: '-' + p.paddingLeft, top: '-' + p.paddingTop, width: host.clientWidth + 'px', height: host.clientHeight + 'px' });
+      }
       const t = still.matches ? 0 : now / 1000;
-      c.style.opacity = raysIn;
-      x.clearRect(0, 0, w, h);
-      x.globalCompositeOperation = 'lighter';
+      for (const g of [x, soft, thin]) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; }
+      soft.scale(soft.canvas.width / w, soft.canvas.height / h);
       for (let r = 0; r < RIBBONS.length; r++) {
         const R = ribbon(r, t), fade = R.fade, half = R.half * h;
         // `off` across it in px
-        const curve = (off, back) => {
+        const curve = (g, off, back) => {
           const p = ribbonCurve(R, off / h).map(([px, py]) => [px * w, py * h]);
-          if (back) { p.reverse(); x.lineTo(...p[0]); } else x.moveTo(...p[0]);
-          x.bezierCurveTo(...p[1], ...p[2], ...p[3]);
+          if (back) { p.reverse(); g.lineTo(...p[0]); } else g.moveTo(...p[0]);
+          g.bezierCurveTo(...p[1], ...p[2], ...p[3]);
         };
         const along = x.createLinearGradient(0, 0, w, 0);
         along.addColorStop(0, 'rgba(120,190,255,0)');
         along.addColorStop(0.35, `rgba(120,190,255,${fade})`);
         along.addColorStop(0.75, `rgba(170,220,255,${fade * 0.8})`);
         along.addColorStop(1, 'rgba(170,220,255,0)');
-        x.filter = 'blur(' + Math.max(2, half * 0.5) + 'px)';
-        x.fillStyle = along;
-        x.beginPath(); curve(-half, false); curve(half, true); x.closePath(); x.fill();
-        x.filter = 'blur(0.6px)';
-        x.strokeStyle = along; x.lineWidth = 1; x.globalAlpha = 0.9;
-        x.beginPath(); curve(-half * 0.2, false); x.stroke();
-        x.globalAlpha = 1;
+        soft.filter = 'blur(' + Math.max(2, half * 0.5) / Q + 'px)';
+        soft.fillStyle = along;
+        soft.beginPath(); curve(soft, -half, false); curve(soft, half, true); soft.closePath(); soft.fill();
+        thin.strokeStyle = along; thin.lineWidth = 1; thin.globalAlpha = 0.9;
+        thin.beginPath(); curve(thin, -half * 0.2, false); thin.stroke();
       }
+      x.filter = 'none';
+      x.drawImage(soft.canvas, 0, 0, w, h);
+      x.filter = 'blur(0.6px)';
+      x.drawImage(thin.canvas, 0, 0);
     };
     requestAnimationFrame(draw);
   }
