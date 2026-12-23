@@ -66,6 +66,15 @@ fn frost(w: usize, h: usize, v: &mut Vec<[f32; 3]>, sx: f32, sy: f32) {
     }
 }
 
+/// The frost's three box blurs as one row of weights, for the GPU
+pub(crate) fn frost_kernel(sigma: f32) -> Vec<f32> {
+    boxes(sigma).into_iter().fold(vec![1.0], |k, r| {
+        let mut out = vec![0.0; k.len() + 2 * r];
+        for (i, v) in k.iter().enumerate() { for o in &mut out[i..=i + 2 * r] { *o += v / (2 * r + 1) as f32; } }
+        out
+    })
+}
+
 fn blur_xy<const N: usize>(w: usize, h: usize, v: &[[f32; N]], sx: f32, sy: f32) -> Vec<[f32; N]> {
     let pass = |src: &[[f32; N]], horiz: bool| -> Vec<[f32; N]> {
         let k = kernel(if horiz { sx } else { sy });
@@ -132,6 +141,38 @@ impl Frosted {
         frost(hw, hh, &mut half, p.frost / 2.0, p.frost_y / 2.0);
         Frosted { x, y, img: Rgb { w: hw, h: hh, px: half } }
     }
+
+    /// One the GPU frosted: its half-size rows, RGBA
+    pub(crate) fn ready<'a>(x: i32, y: i32, w: usize, h: usize, rows: impl Iterator<Item = &'a [u8]>) -> Frosted {
+        let mut px = Vec::with_capacity(w * h);
+        for r in rows { px.extend(r.chunks_exact(4).map(|c| [c[0] as f32, c[1] as f32, c[2] as f32])); }
+        Frosted { x, y, img: Rgb { w, h, px } }
+    }
+
+    /// Puts in a newer picture of a part of this one (on the same 2 x 2 px grid), but for the edge its frost lacked
+    /// the surroundings for; where that edge is this one's too, it's right and goes in.
+    /// True when that changed anything.
+    pub fn patch(&mut self, part: &Frosted) -> bool {
+        const EDGE: usize = 12;  // the frost's reach, in our half-size pixels
+        let (to, from) = (&mut self.img, &part.img);
+        let (dx, dy) = (part.x - self.x, part.y - self.y);
+        if dx < 0 || dy < 0 || dx as usize / 2 >= to.w || dy as usize / 2 >= to.h { return false; }  // the screens changed meanwhile
+        // where the part starts, and which of its columns or rows go in
+        let span = |at: i32, len: usize, all: usize| {
+            let at = (at / 2) as usize;
+            let end = len.min(all - at);
+            (at, if at == 0 { 0 } else { EDGE }, if at + end == all { end } else { end.saturating_sub(EDGE) })
+        };
+        let ((ox, x0, x1), (oy, y0, y1)) = (span(dx, from.w, to.w), span(dy, from.h, to.h));
+        if x0 >= x1 { return false; }
+        let mut changed = false;
+        for y in y0..y1 {
+            let (a, b) = ((oy + y) * to.w + ox, y * from.w);
+            let (old, new) = (&mut to.px[a + x0..a + x1], &from.px[b + x0..b + x1]);
+            if old != new { old.copy_from_slice(new); changed = true; }
+        }
+        changed
+    }
 }
 
 /// A pane's backdrop: RGBA, opaque, `w` x `h` pixels of `step` screen pixels each, its top left at (x, y) on
@@ -158,6 +199,8 @@ pub fn pane(f: &Frosted, px: i32, py: i32, w: usize, h: usize, p: &Params, step:
         std::array::from_fn(|i| (a[i] + (b[i] - a[i]) * fx) * (1.0 - fy) + (c[i] + (d[i] - c[i]) * fx) * fy)
     };
     let half = step as f32 * 0.5;
+    // drawing the frosted picture's own pixels: where the glass doesn't bend, nearly all of it, they're just copied
+    let same = p.split == 0.0 && step == 2 && (gx - f.x) % 2 == 0 && (gy - f.y) % 2 == 0;
     for (row, orow) in out.chunks_exact_mut(ow * 4).enumerate() {
         let sy = (gy + row as i32 * s) as f32 + half;  // the centre on screen
         let ly = ((sy - py as f32) as usize).min(h - 1);
@@ -165,6 +208,14 @@ pub fn pane(f: &Frosted, px: i32, py: i32, w: usize, h: usize, p: &Params, step:
             let sx = (gx + col as i32 * s) as f32 + half;
             let lx = ((sx - px as f32) as usize).min(w - 1);
             let [dx, dy] = slope[ly * w + lx];
+            if same && dx == 0.0 && dy == 0.0 {
+                let (x, y) = ((gx - f.x) / 2 + col as i32, (gy - f.y) / 2 + row as i32);
+                if x >= 0 && y >= 0 && (x as usize) < img.w && (y as usize) < img.h {
+                    let v = img.px[y as usize * img.w + x as usize];
+                    for c in 0..3 { o[c] = (v[c] + 0.5) as u8; }
+                    continue;
+                }
+            }
             // the half-size frosted picture's pixel centres are 2 screen pixels apart
             let look = |k: f32| at((sx + dx * k - f.x as f32) * 0.5 - 0.5, (sy + dy * k - f.y as f32) * 0.5 - 0.5);
             let v = if p.split == 0.0 { look(p.pull) } else {
@@ -178,3 +229,37 @@ pub fn pane(f: &Frosted, px: i32, py: i32, w: usize, h: usize, p: &Params, step:
 
 /// The closest match to Figma's render found by `lab --fit`
 pub const BEST: Params = Params { frost: 5.5, frost_y: 5.5, depth: 11.0, pull: -44.0, split: 0.0 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Copying what isn't bent gives what looking it up does (a color split, however small, is always looked up)
+    #[test]
+    fn copied_pixels_are_the_looked_up_ones() {
+        let px = |x: usize, y: usize| [(x * 7 % 256) as f32, (y * 5 % 256) as f32, ((x + y) % 256) as f32];
+        let f = Frosted::new(0, 0, 400, 300, &BEST, px);
+        let (copied, looked) = (pane(&f, 41, 30, 240, 160, &BEST, 2), pane(&f, 41, 30, 240, 160, &Params { split: 1e-9, ..BEST }, 2));
+        assert_eq!((copied.w, copied.h), (looked.w, looked.h));
+        assert!(copied.rgba == looked.rgba);
+    }
+
+    /// A part composed later gives the same picture as composing all of it: right place, no seams
+    #[test]
+    fn patch_is_as_if_all_was_new() {
+        let new = |x: usize, y: usize| [(x * 7 % 256) as f32, (y * 5 % 256) as f32, ((x + y) % 256) as f32];
+        let (w, h) = (300, 200);
+        let whole = Frosted::new(-100, 10, w, h, &BEST, new);
+        for (x, y, pw, ph) in [(80, 60, 120, 100), (0, 0, 150, 120), (200, 120, 100, 80)] {
+            let mut f = Frosted::new(-100, 10, w, h, &BEST, |_, _| [0.0; 3]);
+            let part = Frosted::new(-100 + x as i32, 10 + y as i32, pw, ph, &BEST, |i, j| new(x + i, y + j));
+            assert!(f.patch(&part) && !f.patch(&part), "only the first time changes it");
+            let (cx, cy) = ((x + pw / 2) / 2, (y + ph / 2) / 2);
+            let i = cy * f.img.w + cx;
+            for c in 0..3 { assert!((f.img.px[i][c] - whole.img.px[i][c]).abs() < 0.1, "at the part's middle"); }
+            for (i, p) in f.img.px.iter().enumerate() {
+                assert!(*p == [0.0; 3] || (0..3).all(|c| (p[c] - whole.img.px[i][c]).abs() < 0.1), "{x},{y}: pixel {i} is neither old nor new");
+            }
+        }
+    }
+}

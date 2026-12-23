@@ -58,16 +58,13 @@ fn cursor() -> (i32, i32) {
 fn drag(ui: &LabWindow, mover: &slint::Timer, src: Rc<RefCell<Source>>) {
     let (start, at) = (cursor(), ui.window().position());
     let w = ui.as_weak();
-    let mut last = std::time::Instant::now() - Duration::from_secs(1);
     mover.start(slint::TimerMode::Repeated, Duration::from_millis(4), move || {
         let Some(u) = w.upgrade() else { return };
         let (x, y) = cursor();
         let to = PhysicalPosition::new(at.x + x - start.0, at.y + y - start.1);
         let mut s = src.borrow_mut();
-        // a step waits for the frame that shows the last one, and for 12 ms: every frame at 60 Hz, every other
-        // at 144 Hz, evenly; drawing all 144 cost most of a core for no smoother move
-        if s.going.is_none() && last.elapsed() >= Duration::from_millis(12) && s.drawn.map(|d| d.0) != Some(to) {
-            last = std::time::Instant::now();
+        // a step waits for the frame that shows the last one: one per screen refresh
+        if s.going.is_none() && s.drawn.map(|d| d.0) != Some(to) {
             s.paint(&u, to);
             s.going = Some(to);
             u.window().request_redraw();
@@ -148,12 +145,13 @@ fn main() {
     // the rest: what's behind changed (screen only), or the window was moved or resized other than by our drag
     let refresh = slint::Timer::default();
     let (w, m) = (ui.as_weak(), mover.clone());
-    refresh.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
+    refresh.start(slint::TimerMode::Repeated, Duration::from_millis(4), move || {
         let Some(u) = w.upgrade() else { return };
         let mut s = src.borrow_mut();
         let rebuilt = !still && glass_lab::hwnd(u.window()).is_some_and(|h| s.screen.refresh(h, m.running()));
         let now = (u.window().position(), u.window().size());
-        if rebuilt || (!m.running() && s.drawn != Some(now)) { s.paint(&u, now.0); }
+        if m.running() { if rebuilt { s.drawn = None; } return; }  // the drag's next step draws it, for where it goes
+        if rebuilt || s.drawn != Some(now) { s.paint(&u, now.0); }
     });
     slint::run_event_loop().unwrap();
 }

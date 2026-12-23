@@ -2,7 +2,7 @@
 # to work on the effect and the frame quickly: cargo run -p lab
 [package]
 name = "glass_lab"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 links = "glass_lab"  # only to pass ui/aero.slint's path to users' build scripts
 
@@ -10,6 +10,7 @@ links = "glass_lab"  # only to pass ui/aero.slint's path to users' build scripts
 slint = { version = "1.19", features = ["raw-window-handle-06"] }
 raw-window-handle = "0.6"
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_Storage_Xps"] }
+windows = { version = "0.62", features = ["Foundation_Metadata", "Graphics_Capture", "Graphics_DirectX_Direct3D11", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Dxgi_Common", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture"] }  # live.rs; Slint brings it in anyway
 
 [workspace]
 members = ["lab"]
@@ -25,3 +26,9 @@ opt-level = 3
 # Slint and the other dependencies optimized in dev builds too: unoptimized, drawing a frame costs several times more
 [profile.dev.package."*"]
 opt-level = 2
+
+# As fast as Rust gets: optimized across all crates at once, and no unwinding code
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"

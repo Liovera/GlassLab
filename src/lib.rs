@@ -9,6 +9,7 @@
 //! Draw the window with no-frame and a transparent background, call round_corners on its HWND once it's shown,
 //! own_glass to draw its glass, and its dragger when AeroWindow's caption is pressed.
 pub mod behind;   // what's behind a window, composed by us
+mod live;         // the same from the GPU, as it changes
 pub mod frosted;  // our own glass backdrop, after Figma's Glass effect (fitted by the lab's --fit)
 pub mod web;      // the same Aero, and its glass, for a web page in a window we don't own (VODKA's launcher)
 
@@ -115,7 +116,7 @@ fn cursor() -> slint::PhysicalPosition {
 /// the window's logical px), for Glass's backdrop properties (AeroWindow and AeroFrame have them). While the window
 /// is hidden it draws nothing. Moved with OwnGlass::dragger, the glass is drawn frame by frame with the window.
 pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, slint::Image, [f32; 4]) + 'static) -> OwnGlass {
-    use std::{cell::RefCell, rc::Rc, time::{Duration, Instant}};
+    use std::{cell::RefCell, rc::Rc, time::Duration};
     let pane = Rc::new(RefCell::new(Pane::default()));
     // draws the glass for the window at `at`; false while there's nothing behind yet
     let paint = Rc::new(move |c: &C, p: &mut Pane, at: slint::PhysicalPosition| {
@@ -142,14 +143,15 @@ pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, sl
     // the rest: what's behind changed, or the window was moved or resized other than by our drag
     let redraw = slint::Timer::default();
     let (w, p, m, pt) = (c.as_weak(), pane.clone(), mover.clone(), paint.clone());
-    redraw.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || {
+    redraw.start(slint::TimerMode::Repeated, Duration::from_millis(4), move || {
         let Some(c) = w.upgrade() else { return };
         let mut p = p.borrow_mut();
         if !c.window().is_visible() { p.drawn = None; return; }  // hidden (a flyout between uses): nothing to draw
         let Some(h) = hwnd(c.window()) else { return };
         let rebuilt = p.behind.refresh(h, m.running());
         let now = (c.window().position(), c.window().size());
-        if rebuilt || (!m.running() && p.drawn != Some(now)) { pt(&c, &mut p, now.0); }
+        if m.running() { if rebuilt { p.drawn = None; } return; }  // the drag's next step draws it, for where it goes
+        if rebuilt || p.drawn != Some(now) { pt(&c, &mut p, now.0); }
     });
 
     let w = c.as_weak();
@@ -157,7 +159,6 @@ pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, sl
         let Some(c) = w.upgrade() else { return };
         let (from, at) = (cursor(), c.window().position());
         let (w, p, pt, m) = (w.clone(), pane.clone(), paint.clone(), Rc::downgrade(&mover));
-        let mut last = Instant::now() - Duration::from_secs(1);
         // VK_LBUTTON, or VK_RBUTTON with the buttons swapped: GetAsyncKeyState reads the physical one
         let primary = if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetSystemMetrics(windows_sys::Win32::UI::WindowsAndMessaging::SM_SWAPBUTTON) } != 0 { 2 } else { 1 };
         mover.start(slint::TimerMode::Repeated, Duration::from_millis(4), move || {
@@ -165,10 +166,8 @@ pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, sl
             let now = cursor();
             let to = slint::PhysicalPosition::new(at.x + now.x - from.x, at.y + now.y - from.y);
             let mut p = p.borrow_mut();
-            // a step waits for the frame that shows the last one, and for 12 ms: every frame at 60 Hz, every
-            // other at 144 Hz; drawing all 144 cost most of a core for no smoother move
-            if p.going.is_none() && last.elapsed() >= Duration::from_millis(12) && p.drawn.map(|d| d.0) != Some(to) {
-                last = Instant::now();
+            // a step waits for the frame that shows the last one: one per screen refresh
+            if p.going.is_none() && p.drawn.map(|d| d.0) != Some(to) {
                 if synced && pt(&c, &mut p, to) {
                     p.going = Some(to);
                     c.window().request_redraw();

@@ -1469,10 +1469,11 @@ dependencies = [
 
 [[package]]
 name = "glass_lab"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "raw-window-handle",
  "slint",
+ "windows",
  "windows-sys 0.59.0",
 ]
 
@@ -2394,7 +2395,7 @@ dependencies = [
 
 [[package]]
 name = "lab"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "glass_lab",
  "slint",

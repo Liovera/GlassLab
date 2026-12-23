@@ -5,7 +5,7 @@ Windows 7 Aero for [Slint](https://slint.dev) apps, and a lab to work on it.
 - `ui/aero.slint`: the widgets. A glass window frame with Windows 7's caption, title glow and see-through caption buttons
   (its 96 and 120 dpi sets), the frame alone (`AeroFrame`), command buttons, checkboxes, the progress bar, text on the glass (`GlassText`).
 - `src/lib.rs`: the window helpers they need (rounded corners, dragging by the caption), and `own_glass`:
-  our own glass after Figma's (`src/frosted.rs`, fitted by the lab), drawn from what's behind the window (`src/behind.rs`).
+  our own glass after Figma's (`src/frosted.rs`, fitted by the lab), drawn from what's behind the window (`src/behind.rs`; on Windows 11 live, by the GPU: `src/live.rs`).
 - `web/` and `src/web.rs`: the same look for a web page in a WebView (`aero.css`, `glass.js`): Windows 7 controls,
   [AeroXP](https://github.com/Sennanon87/AeroXP)'s icons, green Play orb and Basic frame, a startup intro and light ribbons.
 - `lab/`: the test gallery: every widget, state, glass colour and icon in one glass window, and the web theme on a page of
