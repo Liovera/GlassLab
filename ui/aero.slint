@@ -172,6 +172,7 @@ component CaptionButtons inherits Rectangle {
     in property <string> t-max;
     in property <string> t-close;
     callback minimize();
+    callback maximize();  // the maximize button, when maximizable: the app maximizes or restores its window
     callback close-window();
     property <bool> small: 1px < 1.24phx;
     // outline, minimize, divider, maximize, divider, close, outline (no maximize: 27 + 1 + 46 + 2, or 34 + 1 + 58 + 2)
@@ -208,7 +209,7 @@ component CaptionButtons inherits Rectangle {
             background: small ? @linear-gradient(180deg, #666566aa 2.78%, #807c81bc 8.33%, #7a727aaf 19.44%, #746b73a4 25%, #6f666ca0 30.56%, #676466af 36.11%, #656463b1 41.67%, #5c55589f 47.22%, #31322d96 52.78%, #24201c8a 58.33%, #31302c97 75%, #434546a1 91.67%, #575b56b0 97.22%)
                 : @linear-gradient(180deg, #666666aa 2.17%, #7e7f7fbc 6.52%, #6e706fa4 23.91%, #6a6c6ba1 28.26%, #646665a8 32.61%, #5f6566b1 41.3%, #5a6163a3 45.65%, #3f46489a 50%, #1d272993 54.35%, #1622248a 58.7%, #1a252a90 67.39%, #222b2f93 71.74%, #2a32419b 80.43%, #2f36459e 84.78%, #363e4ca0 89.13%, #3d434ea1 93.48%, #52595cb0 97.83%);
         }
-        max := CaptionButton { x: min.width + 1phx; kind: 1; visible: root.minimizable && root.max-button; label: root.t-max; enabled: root.maximizable; }
+        max := CaptionButton { x: min.width + 1phx; kind: 1; visible: root.minimizable && root.max-button; label: root.t-max; enabled: root.maximizable; clicked => { root.maximize(); } }
         if root.minimizable: Rectangle {
             x: root.max-button ? max.x + max.width : min.width; width: 1phx;  // the divider next to close
             background: small ? @linear-gradient(180deg, #976e65ff 2.78%, #94645cf1 8.33%, #945554d4 13.89%, #925551df 19.44%, #91403dcc 30.56%, #8a463dea 36.11%, #873a30e2 47.22%, #7b2210ff 52.78%, #781503f0 63.89%, #741304e4 75%, #781307de 80.56%, #78180ddd 86.11%, #883929f9 97.22%)
@@ -267,6 +268,7 @@ export component AeroWindow inherits AeroFrame {
     in property <string> t-close;
     callback drag();
     callback minimize();
+    callback maximize();  // the maximize button, when maximizable: the app maximizes or restores its window
     callback close-window();
 
     callback resized();  // the window's size changed: earlier Windows need its corner region again
@@ -312,6 +314,7 @@ export component AeroWindow inherits AeroFrame {
         minimizable: root.minimizable; maximizable: root.maximizable;
         t-min: root.t-min; t-max: root.t-max; t-close: root.t-close;
         minimize => { root.minimize(); }
+        maximize => { root.maximize(); }
         close-window => { root.close-window(); }
     }
 }
@@ -552,7 +555,9 @@ export component TToggle inherits VerticalLayout {
 // (a pass every 2.6 s, like the theme's). 15 px tall unless the window sets it.
 export component TProgress inherits Rectangle {
     in property <float> progress;  // 0..1
-    property <float> glint: mod(animation-tick() / 1ms, 2600) / 2600;
+    property <float> glint;
+    // 30 steps a second, and none while empty: animation-tick() redrew the whole window at every screen refresh
+    Timer { interval: 33ms; running: root.progress > 0; triggered => { root.glint = mod(root.glint + 33 / 2600, 1); } }
     height: 15px;
     border-radius: 3px;
     border-width: 1px;

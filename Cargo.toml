@@ -15,7 +15,10 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_Wind
 members = ["lab"]
 resolver = "2"
 
-# The lab's pixel loops are unusable unoptimized
+# The pixel loops, the library's and the lab's, are unusable unoptimized ("*" below leaves workspace members out)
+[profile.dev.package.glass_lab]
+opt-level = 3
+
 [profile.dev.package.lab]
 opt-level = 3
 
