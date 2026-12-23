@@ -1,5 +1,179 @@
-// Glass lab: just the Aero frame from ui/aero.slint, resizable, to work on the glass quickly.
-import { Aero, AeroWindow, Glass, TButton, TCheck, TRadio, TSlider, TNav } from "../../ui/aero.slint";
+// The lab's window: a gallery of everything ui/aero.slint exports, in every state, on the live glass; plus the photo
+// backdrops of --compare and --win7. A test in main.rs fails when an export or an AeroXP icon is missing here.
+import { Aero, AeroFrame, AeroWindow, CaptionButtons, Glass, GlassText, TButton, TCheck, TNav, TProgress, TRadio, TSlider, TToggle } from "../../ui/aero.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component Section inherits VerticalLayout {
+    in property <string> title;
+    spacing: 8px;
+    Text { text: root.title; color: Aero.instruction; font-size: 16px; }
+    @children
+}
+
+component Row inherits HorizontalLayout { spacing: 12px; alignment: start; }
+
+component Note inherits Text { color: Aero.text2; font-size: Aero.font-size; vertical-alignment: center; }
+
+// A sample glass, over the lake photo: the widgets that belong on glass rather than on white
+component LakeGlass inherits Glass {
+    backdrop: @image-url("../ref/lake.png");
+    backdrop-width: 1516px; backdrop-height: 1008px; backdrop-y: -300px;
+}
+
+component Gallery inherits ScrollView {
+    callback web-gallery();
+    callback glass-only();
+    in-out property <string> last: "nothing yet";  // the last callback a widget fired
+    property <[{name: string, color: color}]> themes: [
+        { name: "Figma blue", color: #00b2ff }, { name: "Pink (default)", color: #ff1a9c },
+        // Windows 7's sixteen window colours, approximately
+        { name: "Sky", color: #74b8fc }, { name: "Twilight", color: #0046ad }, { name: "Sea", color: #32cdcd }, { name: "Leaf", color: #14a600 },
+        { name: "Lime", color: #97d937 }, { name: "Sun", color: #fadc0e }, { name: "Pumpkin", color: #ff9c00 }, { name: "Ruby", color: #ce0f0f },
+        { name: "Fuchsia", color: #ff0099 }, { name: "Blush", color: #fcc7f8 }, { name: "Violet", color: #6e3ba1 }, { name: "Lavender", color: #8d5a94 },
+        { name: "Taupe", color: #98844b }, { name: "Chocolate", color: #4f1b1b }, { name: "Slate", color: #555555 }, { name: "Frost", color: #fcfcfc },
+    ];
+    property <[{name: string, img: image}]> icons: [
+        { name: "clock", img: @image-url("../ref/aeroxp/clock.png") }, { name: "tick", img: @image-url("../ref/aeroxp/tick.png") },
+        { name: "shield", img: @image-url("../ref/aeroxp/shield.png") }, { name: "refresh", img: @image-url("../ref/aeroxp/refresh.png") },
+        { name: "down", img: @image-url("../ref/aeroxp/down.png") }, { name: "up", img: @image-url("../ref/aeroxp/up.png") },
+        { name: "remove", img: @image-url("../ref/aeroxp/remove.png") }, { name: "rename", img: @image-url("../ref/aeroxp/rename.png") },
+        { name: "revert", img: @image-url("../ref/aeroxp/revert.png") }, { name: "options", img: @image-url("../ref/aeroxp/options.png") },
+        { name: "mods", img: @image-url("../ref/aeroxp/mods.png") }, { name: "copy", img: @image-url("../ref/aeroxp/copy.png") },
+        { name: "prepare", img: @image-url("../ref/aeroxp/prepare.png") }, { name: "palette", img: @image-url("../ref/aeroxp/palette.png") },
+        { name: "play", img: @image-url("../ref/aeroxp/play.png") }, { name: "orb", img: @image-url("../ref/aeroxp/orb.png") },
+        { name: "more", img: @image-url("../ref/aeroxp/more.png") },
+    ];
+    content-width: self.visible-width;
+    content-height: all.preferred-height;
+
+    all := VerticalLayout {
+        width: root.visible-width;
+        padding: 16px; spacing: 20px; alignment: start;
+
+        Section { title: "Themes: the glass colour";
+            Row { spacing: 4px;
+                for t in root.themes: Rectangle {
+                    width: 26px; height: 26px; border-radius: 3px; border-width: pick.has-hover || Aero.tint == t.color ? 2px : 1px;
+                    border-color: pick.has-hover || Aero.tint == t.color ? #3c7fb1 : #828790; background: t.color;
+                    accessible-role: button; accessible-label: t.name; accessible-action-default => { pick.clicked(); }
+                    pick := TouchArea { clicked => { Aero.tint = t.color; root.last = "theme " + t.name; } }
+                }
+            }
+            Row { Note { text: "Any hue"; } hue := TSlider { width: 360px; maximum: 360; value: 198; ticks: 7;
+                changed value => { Aero.tint = hsv(self.value, 1, 1); root.last = "hue " + round(self.value); } } }
+        }
+
+        Section { title: "Buttons";
+            Row {
+                TButton { text: "Normal"; clicked => { root.last = "Normal button"; } }
+                TButton { text: "Default"; primary: true; clicked => { root.last = "Default button"; } }
+                TButton { text: "Disabled"; enabled: false; clicked => { root.last = "BUG: disabled button"; } }
+                TButton { text: "Disabled default"; primary: true; enabled: false; clicked => { root.last = "BUG: disabled button"; } }
+                TButton { text: "A button with a much longer label: ğüşıöç İ"; clicked => { root.last = "Long button"; } }
+            }
+            Row {
+                TNav { label: "Back"; clicked => { root.last = "Back"; } }
+                TNav { label: "Forward"; forward: true; clicked => { root.last = "Forward"; } }
+                TNav { label: "Back, disabled"; enabled: false; clicked => { root.last = "BUG: disabled back"; } }
+                TNav { label: "Forward, disabled"; forward: true; enabled: false; clicked => { root.last = "BUG: disabled forward"; } }
+                Note { text: "Back and forward, then disabled"; }
+            }
+        }
+
+        Section { title: "Checkboxes, radio buttons, toggles";
+            Row {
+                c1 := TCheck { text: "Checked"; checked: true; toggled => { root.last = "Checkbox 1 " + (self.checked ? "on" : "off"); } }
+                c2 := TCheck { text: "Unchecked"; toggled => { root.last = "Checkbox 2 " + (self.checked ? "on" : "off"); } }
+                TCheck { toggled => { root.last = "Checkbox without a label"; } }
+            }
+            Row {
+                r1 := TRadio { text: "First"; checked: true; toggled => { r2.checked = false; r3.checked = false; root.last = "Radio 1"; } }
+                r2 := TRadio { text: "Second"; toggled => { r1.checked = false; r3.checked = false; root.last = "Radio 2"; } }
+                r3 := TRadio { text: "Third"; toggled => { r1.checked = false; r2.checked = false; root.last = "Radio 3"; } }
+            }
+            TToggle { label: "A setting"; checked: true; caption: "Its caption sits below the label and wraps when the window is too narrow to hold all of it on one line.";
+                      toggled => { root.last = "Setting " + (self.checked ? "on" : "off"); } }
+        }
+
+        Section { title: "Sliders";
+            Row { drive := TSlider { width: 280px; value: 60; changed value => { root.last = "Slider " + round(self.value); } }
+                  Note { text: round(drive.value) + " of 100, 13 ticks; fills the first progress bar"; } }
+            Row { neg := TSlider { width: 280px; minimum: -10; maximum: 10; value: 0; ticks: 5; } Note { text: round(neg.value) + ", from -10 to 10, 5 ticks"; } }
+            Row { TSlider { width: 280px; value: 0; ticks: 2; } Note { text: "At its start, 2 ticks"; } }
+            Row { TSlider { width: 280px; value: 100; ticks: 0; } Note { text: "At its end, no ticks"; } }
+            Row { TSlider { width: 280px; value: 40; enabled: false; } Note { text: "Disabled"; } }
+            Row { TSlider { width: 60px; value: 50; ticks: 3; } Note { text: "As narrow as it gets"; } }
+        }
+
+        Section { title: "Progress bars";
+            TProgress { progress: drive.value / 100; }
+            TProgress { progress: 0; }
+            TProgress { progress: 1; }
+            TProgress { progress: 0.45; height: 24px; }
+        }
+
+        Section { title: "Window frames and caption buttons";
+            LakeGlass {
+                height: 60px;
+                property <length> step: root.visible-width / 4 - 12px;
+                CaptionButtons { x: 12px; y: 0; minimizable: true; maximizable: true; t-min: "Minimize"; t-max: "Maximize"; t-close: "Close";
+                    maximize => { root.last = "Caption: maximize"; }
+                    minimize => { root.last = "Caption: minimize"; } close-window => { root.last = "Caption: close"; } }
+                CaptionButtons { x: 12px + parent.step; y: 0; minimizable: true; t-min: "Minimize"; t-max: "Maximize, disabled"; t-close: "Close";
+                    maximize => { root.last = "BUG: disabled maximize"; }
+                    minimize => { root.last = "Caption: minimize"; } close-window => { root.last = "Caption: close"; } }
+                CaptionButtons { x: 12px + 2 * parent.step; y: 0; minimizable: true; max-button: false; t-min: "Minimize"; t-close: "Close";
+                    minimize => { root.last = "Caption: minimize"; } close-window => { root.last = "Caption: close"; } }
+                CaptionButtons { x: 12px + 3 * parent.step; y: 0; t-close: "Close"; close-window => { root.last = "Caption: close"; } }
+            }
+            HorizontalLayout {
+                spacing: 12px; height: 110px;
+                AeroWindow { width: (root.visible-width - 68px) / 4; title: "With icon"; icon: @image-url("../ref/aeroxp/palette.png"); maximizable: true;
+                    backdrop: @image-url("../ref/lake.png"); backdrop-width: 1516px; backdrop-height: 1008px; backdrop-y: -300px;
+                    t-min: "Minimize"; t-max: "Maximize"; t-close: "Close";
+                    drag => { root.last = "Window: caption pressed"; } minimize => { root.last = "Window: minimize"; } maximize => { root.last = "Window: maximize"; } close-window => { root.last = "Window: close"; }
+                    Note { text: " AeroWindow"; } }
+                AeroWindow { width: (root.visible-width - 68px) / 4; title: "Dialog"; minimizable: false; t-close: "Close";
+                    backdrop: @image-url("../ref/lake.png"); backdrop-width: 1516px; backdrop-height: 1008px; backdrop-y: -300px;
+                    drag => { root.last = "Dialog: caption pressed"; } close-window => { root.last = "Dialog: close"; }
+                    Note { text: " Close only"; } }
+                AeroWindow { width: (root.visible-width - 68px) / 4; caption: false;
+                    backdrop: @image-url("../ref/lake.png"); backdrop-width: 1516px; backdrop-height: 1008px; backdrop-y: -300px;
+                    Note { text: " Flyout, no caption"; } }
+                AeroFrame { width: (root.visible-width - 68px) / 4; backdrop: @image-url("../ref/lake.png"); backdrop-width: 1516px; backdrop-height: 1008px; backdrop-y: -300px;
+                    GlassText { x: 14px - self.pad; y: 14px - self.pad; text: "AeroFrame alone"; } }
+            }
+        }
+
+        Section { title: "Text on glass";
+            LakeGlass {
+                height: 90px;
+                GlassText { x: 16px - self.pad; y: 10px - self.pad; text: "Segoe UI 9 pt on the glass: ğüşıöç İ"; }
+                GlassText { x: 16px - self.pad; y: 32px - self.pad; text: "Larger, 18 px"; font-size: 18px; }
+                GlassText { x: 16px - self.pad; y: 58px - self.pad; text: "Heading, 22 px"; font-size: 22px; }
+            }
+        }
+
+        Section { title: "Icons: AeroXP's, at their own size";
+            Rectangle {
+                property <int> columns: max(1, floor((root.visible-width - 32px) / 76px));
+                height: 76px * ceil((root.icons.length) / self.columns) + 76px;  // the orb's sprite, near the end, is taller
+                for i[n] in root.icons: Rectangle {
+                    x: mod(n, parent.columns) * 76px; y: floor(n / parent.columns) * 76px; width: 72px; height: 72px;
+                    Image { x: (parent.width - self.width) / 2; y: 0; source: i.img; width: self.source.width * 1px; height: self.source.height * 1px; }
+                    Text { y: max(36px, i.img.height * 1px + 4px); text: i.name; font-size: Aero.font-size; color: Aero.text; }
+                }
+            }
+        }
+
+        Section { title: "The rest";
+            Row {
+                TButton { text: "Glass only"; primary: true; clicked => { root.glass-only(); } }
+                TButton { text: "Web theme in the browser"; clicked => { root.last = "web gallery"; root.web-gallery(); } }
+            }
+        }
+    }
+}
 
 export component LabWindow inherits Window {
     callback drag();
@@ -7,6 +181,7 @@ export component LabWindow inherits Window {
     callback resized();
     callback minimize();
     callback close-window();
+    callback web-gallery();  // Rust: the web theme's page, in the browser
     in-out property <bool> glass-only;  // only the glass: no caption, no white content
     in property <bool> compare;         // --compare: square, like the Figma glass
     in property <string> title-text: "Glass lab";  // --win7: the reference's Notepad
@@ -19,8 +194,10 @@ export component LabWindow inherits Window {
     title: "Glass lab";
     no-frame: true;
     background: transparent;
-    preferred-width: 480px;
-    preferred-height: 360px;
+    preferred-width: 860px;
+    preferred-height: 700px;
+    min-width: root.glass-only ? 0px : 320px;
+    min-height: root.glass-only ? 0px : 200px;  // --compare's glass is 114 px tall
     default-font-family: "Segoe UI";
     default-font-size: Aero.font-size;
     forward-focus: keys;
@@ -37,19 +214,13 @@ export component LabWindow inherits Window {
             title: root.title-text; maximizable: root.maximizable; t-min: "Minimize"; t-max: "Maximize"; t-close: "Close";
             drag => { root.drag(); } minimize => { root.minimize(); } close-window => { root.close-window(); }
             VerticalLayout {
-                padding: 16px; spacing: 10px; alignment: start;
-                Text { text: "Drag or resize this window over different backgrounds."; color: Aero.instruction; font-size: 16px; wrap: word-wrap; }
-                TCheck { text: "A checkbox"; checked: true; }
-                HorizontalLayout { spacing: 4px; alignment: start; TNav { label: "Back"; } TNav { label: "Forward"; forward: true; enabled: false; } }
-                HorizontalLayout { spacing: 16px; alignment: start;
-                    r1 := TRadio { text: "Text"; checked: true; toggled => { r2.checked = false; } }
-                    r2 := TRadio { text: "Other"; toggled => { r1.checked = false; } } }
-                TSlider { value: 60; }
-                HorizontalLayout {
-                    alignment: end; spacing: 8px;
-                    TButton { text: "Glass only"; primary: true; clicked => { root.glass-only = true; keys.focus(); } }
-                    TButton { text: "Close"; clicked => { root.close-window(); } }
+                gallery := Gallery {
+                    web-gallery => { root.web-gallery(); }
+                    glass-only => { root.glass-only = true; keys.focus(); }
                 }
+                Rectangle { height: 24px; background: #f0f0f0;
+                    Rectangle { y: 0; height: 1px; background: #d7d7d7; }
+                    Text { x: 10px; text: "Last event: " + gallery.last; font-size: Aero.font-size; color: Aero.text; } }
             }
         }
         // Glass only: drag with the left button, right-click or Esc brings the window back

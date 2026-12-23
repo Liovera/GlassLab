@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<!-- The web theme gallery: every control web/aero.css styles, in the markup VODKA uses, in every state. The lab fills in
+     the marked places (web_gallery in lab/src/main.rs). -->
+<html lang="en"><head><meta charset="utf-8"><title>GlassLab web gallery</title>
+<style>
+/* what VODKA's own sheet does and aero.css builds on: layout only */
+:root{--aero-intro-word:"GlassLab"}
+*{box-sizing:border-box}body{margin:0;color:var(--fg);font:14px/1.45 var(--font-sans)}button,select,input{font:inherit}
+.app-frame{height:100vh;display:flex;flex-direction:column}
+.titlebar,.top,.nav,.tabs,.tab-track,.actionbar,.launch-group,.segmented,.picker,.profile-controls,.fit-uses{display:flex}
+.titlebar{justify-content:space-between;flex:none}.titlebar b{padding:5px 10px;font-weight:400;text-shadow:0 1px 2px #000}
+.top,.tabs,.actionbar{align-items:center;flex:none}.tabs{padding:0 6px;gap:8px}.tab-track{flex:1}.brand{display:flex;align-items:center}
+.nv,.tab{position:relative;background:none}.nv .badge{position:absolute}.tabs .input{width:150px}
+.canvas{flex:1;overflow:auto;padding:16px 24px 40px}
+.actionbar{height:69px;padding:0 14px;gap:14px}.foot-status{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}.btn svg{width:16px;height:16px;flex:none}.btn.icon-only{width:28px;height:28px}
+section{margin-bottom:26px}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0}
+.looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}.look{position:relative;height:48px;overflow:hidden}
+.look canvas{position:absolute;inset:0;width:100%;height:100%}.look span{position:relative}
+.seg-btn{padding-inline-start:19px!important}.switch{position:relative;display:inline-flex;align-items:center;gap:6px}
+.switch input{position:absolute;inset:0}.switch-track{position:relative;flex:none}.switch-track::after{content:"";position:absolute}
+.select-wrap{display:inline-block}.slider-input{appearance:none;width:280px}.slider-input::-webkit-slider-thumb{appearance:none}
+.progress-track{width:100%;overflow:hidden;margin:8px 0}.progress-fill{height:100%}
+.picker{display:inline-flex;width:240px}.choice{flex:1;text-align:center;position:relative}.pips{display:flex;gap:3px;justify-content:center;position:absolute;inset:auto 0 3px}.pips i{width:12px}
+.setting-row{padding:8px 12px;display:flex;gap:16px;align-items:center}.setting-row>:first-child{flex:1}
+.fit-meter{margin-bottom:10px}.fit-track{position:relative;display:flex}.fit-track::after{content:"";position:absolute;inset-inline-start:80%}
+#vram-toggle{background:none;border:0;padding:0}.fit-uses button{background:none;color:inherit}
+.mod-dot{display:inline-block;border-radius:50%}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,84px);gap:12px;text-align:center;font-size:12px}.icons svg{width:32px;height:32px;display:block;margin:0 auto 4px}
+.sprite{display:block;margin:0 auto 4px}#settings-profile-bar,.component-menu:not([popover]){max-width:380px}
+#coverage pre{white-space:pre-wrap;margin:6px 0 0;font:12px var(--font-mono)}
+</style>
+<style id="aero">/*AERO_CSS*/</style>
+<script>/*GLASS_JS*/</script></head>
+<body><div class="app-frame">
+<div class="titlebar"><b>GlassLab web gallery</b><div class="win-controls">
+ <button class="win-btn" data-action="win-min" aria-label="Minimize"><svg><path/></svg></button><button class="win-btn" data-action="win-max" aria-label="Maximize"><svg><path/></svg></button><button class="win-btn close" data-action="win-close" aria-label="Close"><svg><path/></svg></button></div></div>
+<div class="top"><div class="brand">GlassLab</div><div class="nav" role="tablist"><i class="slab"></i>
+ <button class="nv" role="tab" aria-selected="true">Library</button><button class="nv" role="tab" aria-selected="false">Mods<span class="badge">3</span></button><button class="nv" role="tab" aria-selected="false">Settings</button></div><i class="grow"></i></div>
+<div class="tabs"><div class="tab-track" role="tablist"><button class="tab" role="tab" aria-selected="true">Display</button><button class="tab" role="tab" aria-selected="false">Graphics</button><button class="tab" role="tab" aria-selected="false">Input</button><i class="ul"></i></div>
+ <span class="search-wrap"><input class="input" placeholder="Search" aria-label="Search"></span><select class="pf" aria-label="Filter"><option>All</option><option>Changed</option></select></div>
+
+<main class="canvas">
+<section><h2 class="section-title">Themes</h2><div class="looks" id="themes" role="radiogroup" aria-label="Theme"></div>
+ <div class="row"><label>Any colour <input type="color" id="tint" value="#10141c"></label><button class="btn" onclick="location.reload()">Replay the intro</button></div></section>
+
+<section><h2 class="section-title">Buttons</h2>
+ <div class="row"><button class="btn">Normal</button><button class="btn primary">Primary</button><button class="btn sm">Small</button><button class="btn" disabled>Disabled</button><button class="btn primary" disabled>Primary, disabled</button><button class="btn" data-icon="refresh">With an icon</button><button class="btn" data-icon="refresh" disabled>Icon, disabled</button><button class="btn icon-only" data-icon="options" aria-label="Options"></button><button class="link-btn" style="background:none;border:0">Link button</button><a href="#top">A link</a></div>
+ <div class="row"><button class="btn" id="changed-filter" aria-pressed="true">Show changed <span id="changed-count">4</span></button><button class="rail-update-btn">Up to date</button><button class="rail-update-btn has-update">Update available</button></div>
+ <div class="row"><div class="launch-group"><button class="btn primary btn-launch is-running"><svg><path/></svg>Running</button></div><div class="launch-group"><button class="btn primary btn-launch" disabled><svg><path/></svg>Unavailable</button></div><!-- the bottom bar's own ids and classes, again: their other states -->
+  <button class="btn" id="launch-more" disabled aria-label="More launch options, disabled"><svg><path/></svg></button><span>Play itself is in the bottom bar</span>
+  <div class="win-controls"><button class="win-btn" data-action="win-min" aria-label="Minimize"><svg><path/></svg></button><button class="win-btn" data-action="win-max" disabled aria-label="Maximize, disabled"><svg><path/></svg></button><button class="win-btn close" data-action="win-close" aria-label="Close"><svg><path/></svg></button></div></div></section>
+
+<section><h2 class="section-title">Choices</h2>
+ <div class="row"><label class="switch"><input type="checkbox" role="switch" checked><span class="switch-track"></span>Switch, on</label><label class="switch"><input type="checkbox" role="switch"><span class="switch-track"></span>Switch, off</label><label><input type="checkbox" checked>Checkbox, on</label><label><input type="checkbox">Checkbox, off</label></div>
+ <div class="row" id="row-console"><div class="segmented" role="radiogroup" aria-label="Console"><button class="seg-btn" role="radio" aria-checked="true"><span>Auto</span></button><button class="seg-btn" role="radio" aria-checked="false"><span>On</span></button><button class="seg-btn" role="radio" aria-checked="false"><span>Off</span></button><button class="seg-btn" role="radio" aria-checked="false" disabled><span>Disabled</span></button></div></div>
+ <div class="row"><div class="picker"><button class="step" aria-label="Previous"><svg viewBox="0 0 10 10"><path d="M7 1 3 5l4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><div class="choice"><span>Low</span><div class="pips"><i class="on"></i><i></i><i></i></div></div><button class="step" aria-label="Next"><svg viewBox="0 0 10 10"><path d="m3 1 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+  <div class="picker"><button class="step" disabled aria-label="Previous"><svg viewBox="0 0 10 10"><path d="M7 1 3 5l4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button><div class="choice"><select class="select-native" aria-label="Pick"><option>List inside</option></select></div><button class="step" disabled aria-label="Next"><svg viewBox="0 0 10 10"><path d="m3 1 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div></div>
+ <div class="row"><span class="select-wrap"><select class="select-native" aria-label="List"><option>Drop-down list</option><option>Second</option><option>Third</option></select><i class="select-chevron"></i></span><input class="input" value="Text box: ğüşıöç İ" aria-label="Text"><input class="input" placeholder="Placeholder" aria-label="Empty text"></div></section>
+
+<section id="settings-content"><h2 class="section-title">Sliders and setting rows</h2>
+ <div class="setting-row focused"><span>Drives the first progress bar <span class="row-tag">Beta</span></span><input class="slider-input" id="drive" type="range" value="60" aria-label="Progress"><output>60</output></div>
+ <div class="setting-row"><span>At its default <span class="row-tag">DLSS 4</span></span><input class="slider-input is-default" type="range" min="-10" max="10" value="0" aria-label="Default"><output>0</output></div>
+ <div class="setting-row"><span>In steps of 25 <i class="mod-dot"></i></span><input class="slider-input" type="range" step="25" value="100" aria-label="Steps"><output>100</output></div>
+ <div class="setting-row"><span>Disabled</span><input class="slider-input" type="range" value="40" disabled aria-label="Disabled"><output>40</output></div></section>
+
+<section><h2 class="section-title">Progress and meters</h2>
+ <div class="progress-track"><div class="progress-fill" id="driven" style="width:60%"></div></div><div class="progress-track"><div class="progress-fill" style="width:0"></div></div><div class="progress-track"><div class="progress-fill" style="width:100%"></div></div>
+ <div class="fit-meter"><button id="vram-toggle"><strong>5.1 GB</strong> of 10 GB: fits</button> <span class="fit-badge">Estimate</span><div class="fit-track"><i data-segment style="width:30%"></i><i data-segment style="width:15%"></i><i class="fit-spread" style="width:6%"></i></div><div class="fit-uses"><button data-use="textures">Textures</button><button data-use="shadows">Shadows</button></div></div>
+ <div class="fit-meter tight">Tight<div class="fit-track"><i data-segment style="width:50%"></i><i data-segment style="width:28%"></i></div></div>
+ <div class="fit-meter over">Over<div class="fit-track"><i data-segment style="width:60%"></i><i data-segment style="width:36%"></i></div></div></section>
+
+<section><h2 class="section-title">Icons</h2><div class="icons" id="icons"></div></section>
+
+<section><h2 class="section-title">Menus and flyouts</h2>
+ <div class="row" style="align-items:flex-start"><div class="action-menu"><button>Menu item</button><button>Second item</button></div>
+ <div class="component-menu" style="display:grid"><button class="btn" data-icon="copy">Copy</button><button class="btn" data-icon="remove">Remove</button></div>
+ <span><button class="btn component-more" popovertarget="pop" aria-label="More">…</button><div class="component-menu" popover id="pop"><button class="btn" data-icon="rename">Rename</button><button class="btn" data-icon="revert">Revert</button></div> opens a menu</span>
+ <div id="settings-profile-bar"><p class="profile-note"><label>Settings profile</label><br>Each profile keeps its own settings.</p><div class="profile-controls"><span class="select-wrap"><select class="select-native" aria-label="Profile"><option>Default</option><option>Quality</option></select></span><button class="btn icon-only" data-icon="rename" aria-label="Rename"></button><button class="btn icon-only" data-icon="remove" data-action="profile-delete" aria-label="Delete"></button></div></div></div></section>
+
+<section><h2 class="section-title">Headings and notices</h2>
+ <div class="verdict"><h1>Verdict heading</h1></div><div class="page-head"><h1>Page heading</h1></div><div class="page-title">Page title</div><div class="card-title">card title</div><div class="adv-section-title">advanced section</div><div class="drawer-section-label">drawer section</div>
+ <div class="row"><div class="update-banner" style="padding:8px">Update banner</div><div class="callout" style="padding:8px">Callout</div><div class="notice" style="padding:8px">Notice</div></div>
+ <div class="inspector"><div style="padding:8px">Inspector panel</div><div class="settings-tools"><button class="btn sm">Tool</button><button class="btn sm">Another</button></div><span class="spoken-value"></span></div></section>
+
+<section id="coverage"><h2 class="section-title">Coverage</h2><div id="covered"></div><pre id="missing"></pre></section>
+</main>
+<div class="actionbar"><span class="foot-status" role="status">Last event: nothing yet</span><button class="rail-update-btn">Check for updates</button><div class="launch-group"><button class="btn primary btn-launch" id="topbar-launch"><svg><path/></svg><span>Play</span></button><button class="btn" id="launch-more" aria-label="More launch options"><svg><path/></svg></button></div></div>
+</div>
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+// AeroXP's icons by the VODKA line icon each replaces (web/gen/genicons.mjs), and our own folder
+const ICONS = { 'clock': 'M8 5v3.2l2 1.3', 'tick': 'm3.5 8.4 3 3 6-6.4', 'shield': 'M8 2 13 4v4c0 3-2 5-5 6', 'refresh': 'M13 8a5 5 0 1 1-1.3-3.4L13 6',
+  'down': 'M8 2.5v7.8M5 7.5', 'up': 'M8 10.5V2.7', 'remove': 'M2.5 4.5h11M6 4.5V2.8', 'rename': 'm3 10.5-.5 3 3-.5', 'revert': 'M4 5.5H10a3.5 3.5 0 0 1 0 7',
+  'options': 'M2.5 4.2h11M2.5 8h11', 'mods': 'M3 5.5h2.2a1.4 1.4 0 0 1 2 0', 'copy': 'M10.5 5.5V3.7', 'prepare': 'M8 2.2 13.5 5.4v5.2',
+  'palette': 'M8 2.2a5.8 5.8 0 0 1 0 11.6V2.2Z', 'folder': 'M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3 1.5' };
+const SPRITES = { 'orb': [44, 132], 'play': [24, 24], 'more': [19, 60] };   // used as backgrounds, shown whole
+const svg = n => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
+$('#icons').innerHTML = Object.keys(ICONS).map(n => `<div>${svg(n)}${n}</div>`).join('')
+  + Object.entries(SPRITES).map(([n, [w, h]]) => `<div><i class="sprite" style="width:${w}px;height:${h}px;background:var(--ax-${n})"></i>${n}</div>`).join('');
+for (const b of $$('[data-icon]')) b.insertAdjacentHTML('afterbegin', svg(b.dataset.icon));
+
+const THEMES = { 'WMP smoke': '#10141c', 'Aero blue': '#00b2ff', Pink: '#ff1a9c', Twilight: '#0046ad', Sea: '#32cdcd', Leaf: '#14a600', Sun: '#fadc0e',
+  Pumpkin: '#ff9c00', Ruby: '#ce0f0f', Violet: '#6e3ba1', Slate: '#555555', Frost: '#fcfcfc', 'Basic frame': '' };
+$('#themes').innerHTML = Object.entries(THEMES).map(([n, c], i) =>
+  `<button class="look${c ? '' : ' custom'}" role="radio" aria-checked="${!i}" data-tint="${c}"><canvas style="background:${c || '#888'}"></canvas><span>${n}</span></button>`).join('');
+$('#tint').oninput = e => { aeroFrame(false, e.target.value); choose($$('.look'), null); };
+
+const say = t => { $('.foot-status').textContent = 'Last event: ' + t; };
+const choose = (all, one, attr = 'aria-checked') => all.forEach(b => b.setAttribute(attr, b === one));
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  say(b.ariaLabel || b.textContent.trim());
+  if (b.matches('.look')) { aeroFrame(!b.dataset.tint, b.dataset.tint); choose($$('.look'), b); }
+  if (b.matches('.seg-btn')) choose([...b.parentElement.children], b);
+  if (b.matches('.nv,.tab')) choose([...b.parentElement.querySelectorAll('button')], b, 'aria-selected');
+  if (b.id === 'changed-filter') b.setAttribute('aria-pressed', b.ariaPressed !== 'true');
+  if (b.matches('.step')) {
+    const p = b.parentElement, pips = [...p.querySelectorAll('.pips i')], at = pips.findIndex(i => i.className);
+    const to = Math.min(2, Math.max(0, at + (b === p.firstElementChild ? -1 : 1)));
+    pips.forEach((i, n) => i.className = n === to ? 'on' : '');
+    p.querySelector('.choice span').textContent = ['Low', 'Medium', 'High'][to];
+  }
+});
+document.addEventListener('input', e => {
+  if (!e.target.matches('.slider-input')) return;
+  e.target.nextElementSibling.textContent = e.target.value;
+  if (e.target.id === 'drive') $('#driven').style.width = e.target.value + '%';
+  say(e.target.ariaLabel + ' ' + e.target.value);
+});
+document.addEventListener('change', e => { if (e.target.type === 'checkbox') say(e.target.parentElement.textContent.trim() + (e.target.checked ? ': checked' : ': unchecked')); });
+document.addEventListener('mouseover', e => { const r = e.target.closest('.setting-row'); if (r) $$('.setting-row').forEach(x => x.classList.toggle('focused', x === r)); });
+
+// Coverage: each selector in aero.css must find something here, with what only the mouse or a theme brings left out
+const split = s => { const out = ['']; let d = 0; for (const c of s) { d += c === '(' ? 1 : c === ')' ? -1 : 0; if (c === ',' && !d) out.push(''); else out[out.length - 1] += c; } return out.map(x => x.trim()); };
+const plain = s => s.replace(/::[\w-]+/g, '').replace(/:popover-open/g, '[popover]').replace(/:(hover|active|focus-visible|focus|horizontal)/g, '').replace('.custom[aria-checked="true"]', '.custom')
+  .replace(/:root\.aero-basic/g, ':root').replace(/:dir\(rtl\)/g, ':root').trim();
+addEventListener('load', () => {
+  const put = () => { /*DRAW_GLASS*/ };
+  put();
+  const count = () => {
+    if (!$('#aero-rays')) return setTimeout(count, 300);   // glass.js adds its ribbons a moment later
+    const all = new Set(), missing = [];
+    const walk = rules => { for (const r of rules) if (r.selectorText) split(r.selectorText).forEach(s => all.add(plain(s))); else if (r.cssRules && !(r instanceof CSSKeyframesRule)) walk(r.cssRules); };
+    walk($('#aero').sheet.cssRules);
+    all.delete('');
+    for (const s of all) { try { if (!$(s)) missing.push(s); } catch { missing.push(s + '   (cannot be checked)'); } }
+    $('#covered').textContent = `${all.size - missing.length} of ${all.size} aero.css selectors have a sample on this page.`;
+    $('#missing').textContent = missing.join('\n');
+  };
+  count();
+});
+</script></body></html>

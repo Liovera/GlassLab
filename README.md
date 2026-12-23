@@ -8,8 +8,8 @@ Windows 7 Aero for [Slint](https://slint.dev) apps, and a lab to work on it.
   our own glass after Figma's (`src/frosted.rs`, fitted by the lab), drawn from what's behind the window (`src/behind.rs`).
 - `web/` and `src/web.rs`: the same look for a web page in a WebView (`aero.css`, `glass.js`): Windows 7 controls,
   [AeroXP](https://github.com/Sennanon87/AeroXP)'s icons, green Play orb and Basic frame, a startup intro and light ribbons.
-- `lab/`: the glass window alone, to work on the effect and the frame quickly, with the references it is matched
-  against in `lab/ref`.
+- `lab/`: the test gallery: every widget, state, glass colour and icon in one glass window, and the web theme on a page of
+  its own; with the references the look is matched against in `lab/ref`.
 
 ## Using it
 
@@ -37,10 +37,22 @@ shown and `glass_lab::own_glass` to draw its glass (keep what it returns as long
 ## The lab
 
 ```powershell
-cargo run -p lab              # over the desktop
+cargo run -p lab              # the gallery, over the desktop
+cargo run -p lab -- --web     # the web theme's gallery, in the browser; it lists any CSS rule it has no sample for
+cargo test --workspace        # fails when a widget or an icon is missing from the gallery
 cargo run -p lab -- --win7    # over the Windows 7 reference's lake at 125 %; then lab/win7.ps1 diffs the caption
 cargo run -p lab -- --compare # over Figma's sample photo; then lab/compare.ps1 diffs the glass
 ```
+
+## Planned (not started)
+
+GlassLab as a full app that skins other programs: pick an installed one, such as Discord, WhatsApp or Spotify, and give it
+the Aero look, with the same themes, buttons, sliders and icons as here.
+
+- Many UI technologies, not only Slint and the one WebView2 page `web/` is written for today: Electron, CEF and WebView2
+  apps first, as CSS and a script can restyle them, then native ones (WinUI, WPF, Qt, Win32), each as far as it allows.
+- The shared look (colours, controls, icons, glass) kept apart from what is specific to one app, so supporting another
+  app means adding a skin for it, not changing the library.
 
 ## Credits
 

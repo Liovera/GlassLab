@@ -1,4 +1,4 @@
-//! Glass lab: only the Aero glass window, for quick work on the effect. `cargo run -p lab`
+//! Glass lab: every widget in every state, in the Aero glass window, to look at and to work on the effect. `cargo run -p lab`
 //! No Windows window attributes (blur accent, corner rounding, window region, capture exclusion, native move):
 //! the corners are our own transparent pixels, the drag follows the cursor ourselves, and the glass draws its own
 //! backdrop (glass.rs) from what's behind it, composed by capture.rs.
@@ -7,6 +7,7 @@
 //!               Figma's render
 //!   --win7      the Windows 7 reference's lake photo at 125 %, the window where its Notepad is: win7.ps1 then diffs
 //!               the caption against ref/win7.png
+//!   --web       the web theme's gallery (web/gallery.html), in the browser
 //!   --fit       search glass.rs's parameters against Figma's render, and time the costly parts (fit.rs)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use glass_lab::behind as capture;  // the glass itself lives in the library now
@@ -76,9 +77,23 @@ fn drag(ui: &LabWindow, mover: &slint::Timer, src: Rc<RefCell<Source>>) {
     });
 }
 
+/// The web theme's gallery: web/gallery.html with the library's own CSS and script in it and its glass drawn over the
+/// lake, opened in the browser. One file, as a page loaded from disk can't read the rules of a linked stylesheet.
+fn web_gallery() {
+    let page = include_str!("../web/gallery.html")
+        .replace("/*AERO_CSS*/", glass_lab::web::CSS)
+        .replace("/*GLASS_JS*/", glass_lab::web::GLASS_JS)
+        .replace("/*DRAW_GLASS*/", &glass_lab::web::draw_js(&fit::lake(), 0, 0, 2560, 1440));
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).with_file_name("target").join("web-gallery.html");
+    std::fs::write(&out, page).expect("can't write the gallery page");
+    println!("{}", out.display());
+    std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
+}
+
 fn main() {
     let arg = |f: &str| std::env::args().any(|a| a == f);
     if arg("--fit") { return fit::run(); }
+    if arg("--web") { return web_gallery(); }
     let (compare, win7) = (arg("--compare"), arg("--win7"));
     if compare { std::env::set_var("SLINT_SCALE_FACTOR", "1"); }  // Figma's pixels are screen pixels
     if win7 { std::env::set_var("SLINT_SCALE_FACTOR", "1.25"); }  // the Windows 7 reference was taken at 125 %
@@ -91,6 +106,7 @@ fn main() {
     ui.on_drag({ let (w, m, s) = (ui.as_weak(), mover.clone(), src.clone()); move || drag(&w.unwrap(), &m, s.clone()) });
     ui.on_drag_end({ let m = mover.clone(); move || m.stop() });
     ui.on_minimize({ let w = ui.as_weak(); move || w.unwrap().window().set_minimized(true) });
+    ui.on_web_gallery(web_gallery);
     ui.on_close_window(|| { let _ = slint::quit_event_loop(); });
     if compare {
         bg.window().set_position(PhysicalPosition::new(0, 0));
@@ -140,4 +156,27 @@ fn main() {
         if rebuilt || (!m.running() && s.drawn != Some(now)) { s.paint(&u, now.0); }
     });
     slint::run_event_loop().unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    /// Whatever the library gains shows up in the gallery too
+    #[test]
+    fn gallery_shows_every_widget_and_icon() {
+        let (aero, lab) = (include_str!("../../ui/aero.slint"), include_str!("../ui/lab.slint"));
+        let gallery = &lab[lab.find("component Section").unwrap()..];  // past the imports
+        let mut names: Vec<&str> = aero.lines().filter_map(|l| l.strip_prefix("export component ")?.split(' ').next()).collect();
+        for l in aero.lines().filter_map(|l| l.strip_prefix("export {")) {
+            names.extend(l.split('}').next().unwrap().split(',').filter_map(|n| n.split_whitespace().last()));
+        }
+        assert!(names.contains(&"TSlider") && names.contains(&"TRadio") && names.contains(&"CaptionButtons"), "{names:?}");
+        for n in names { assert!(gallery.contains(&format!("{n} {{")), "{n} isn't in lab.slint's gallery"); }
+
+        let icons = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ref/aeroxp");
+        for f in std::fs::read_dir(icons).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).filter(|f| f.ends_with(".png")) {
+            assert!(gallery.contains(&format!("aeroxp/{f}")), "{f} isn't in lab.slint's gallery");
+            let name = f.trim_end_matches(".png");
+            assert!(include_str!("../web/gallery.html").contains(&format!("'{name}'")), "{name} isn't in gallery.html");
+        }
+    }
 }
