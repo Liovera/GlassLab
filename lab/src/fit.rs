@@ -4,9 +4,9 @@ use crate::glass::{self, Frosted, Params, Rgb};
 
 const PANE: (usize, usize, usize, usize) = (370, 460, 361, 114);  // where the file has the glass: x, y, w, h
 
-fn load(name: &str) -> Rgb {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("ref").join(name);
-    let b = slint::Image::load_from_path(&path).unwrap().to_rgba8().unwrap();
+// the pictures are in the exe, so it runs on its own, away from the repo
+fn load(png: &[u8]) -> Rgb {
+    let b = slint::Image::load_from_data(png, Some("png")).unwrap().to_rgba8().unwrap();
     Rgb::from_rgba(b.width() as usize, b.height() as usize, b.as_bytes())
 }
 
@@ -38,10 +38,10 @@ pub fn tint(bd: &mut [u8], w: usize, h: usize) {
 fn frost_photo(photo: &Rgb, p: &Params) -> Frosted { Frosted::new(0, 0, photo.w, photo.h, p, |x, y| photo.px[y * photo.w + x]) }
 
 /// The photo, frosted, at the screen's top left as the lab shows it
-pub fn photo() -> Frosted { frost_photo(&load("photo.png"), &glass::BEST) }
+pub fn photo() -> Frosted { frost_photo(&load(include_bytes!("../ref/photo.png")), &glass::BEST) }
 
 pub fn run() {
-    let (photo, figma) = (load("photo.png"), load("figma.png"));
+    let (photo, figma) = (load(include_bytes!("../ref/photo.png")), load(include_bytes!("../ref/figma.png")));
     let (px, py, w, h) = PANE;
     // the glass over the photo as the lab draws it (backdrop, then tint and rim), against Figma's render
     let score = |f: &Frosted, p: &Params| {
@@ -84,6 +84,6 @@ pub fn run() {
 
 /// The Windows 7 reference's lake photo, frosted, where --win7 shows it: 1 px right of the screen's left edge
 pub fn lake() -> Frosted {
-    let p = load("lake.png");
+    let p = load(include_bytes!("../ref/lake.png"));
     Frosted::new(1, 0, p.w, p.h, &glass::BEST, |x, y| p.px[y * p.w + x])
 }

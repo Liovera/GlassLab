@@ -82,7 +82,7 @@ fn web_gallery() {
         .replace("/*AERO_CSS*/", glass_lab::web::CSS)
         .replace("/*GLASS_JS*/", glass_lab::web::GLASS_JS)
         .replace("/*DRAW_GLASS*/", &glass_lab::web::draw_js(&fit::lake(), 0, 0, 2560, 1440));
-    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).with_file_name("target").join("web-gallery.html");
+    let out = std::env::temp_dir().join("glasslab-web-gallery.html");
     std::fs::write(&out, page).expect("can't write the gallery page");
     println!("{}", out.display());
     std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
