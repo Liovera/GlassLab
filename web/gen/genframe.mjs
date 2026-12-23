@@ -26,6 +26,9 @@ ${B} body{background:var(--axf-border-top-left) 0 0 no-repeat,var(--axf-border-t
  var(--axf-window-border) 0 26px/8px calc(100% - 95px) no-repeat,var(--axf-window-border) 100% 26px/8px calc(100% - 95px) no-repeat,#000!important}
 ${B} .top{margin-left:8px!important;margin-right:8px!important}
 ${B} .canvas{margin-left:8px!important;margin-right:8px!important}
+/* the status text starts past the cradle's left curve, which ends 255px left of the bar's middle (the bar is the window
+   less 16px; the text otherwise starts 181px into it) */
+${B} .foot-status{margin-inline-start:max(0px,calc(50vw - 424px))!important}
 ${B} .actionbar{margin:0 8px!important;border:0!important;border-radius:0!important;box-shadow:none!important;
  background:var(--axf-window-bottom-cradle-left) calc(50% - 300px) 100%/auto 100% no-repeat,var(--axf-window-bottom-cradle-right) calc(50% + 300px) 100%/auto 100% no-repeat,
   var(--axf-window-bottom-cradle-base) 50% 100%/512px 100% no-repeat,var(--axf-window-bottom-left) 0 100%/auto 100% no-repeat,
@@ -47,9 +50,9 @@ ${B} .win-btn.close:hover{background-position:-76px -20px!important}
 ${B} .win-btn.close:active{background-position:-76px -40px!important}
 /* ==== end AeroXP Basic ==== */
 `;
-let old = fs.readFileSync(cssFile, 'utf8').replace(/\r\n/g, '\n');
+const old = fs.readFileSync(cssFile, 'utf8').replace(/\r\n/g, '\n');
 const end = '/* ==== end AeroXP Basic ==== */\n';
 const a = old.indexOf("/* ==== AeroXP's Basic frame"), b = old.indexOf(end);
-old = a >= 0 ? old.slice(0, a) + old.slice(b + end.length) : old;
-fs.writeFileSync(cssFile, old.trimEnd() + '\n\n' + css);
+if (a < 0 || b < a) throw new Error('section not found');
+fs.writeFileSync(cssFile, old.slice(0, a) + css + old.slice(b + end.length));
 console.log('ok', (css.length / 1024).toFixed(1) + ' KiB');

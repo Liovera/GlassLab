@@ -14,7 +14,7 @@ mod fit;
 use glass_lab::frosted as glass;
 use slint::{ComponentHandle, PhysicalPosition, PhysicalSize, SharedPixelBuffer};
 use std::{cell::RefCell, rc::Rc, time::Duration};
-use windows_sys::Win32::{Foundation::POINT, UI::{Input::KeyboardAndMouse::GetAsyncKeyState, WindowsAndMessaging::GetCursorPos}};
+use windows_sys::Win32::{Foundation::POINT, UI::{Input::KeyboardAndMouse::GetAsyncKeyState, WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, SM_SWAPBUTTON}}};
 slint::include_modules!();
 
 /// Where the glass gets what's behind it: the photo (--compare) or the screen, and where it was last drawn
@@ -72,7 +72,7 @@ fn drag(ui: &LabWindow, mover: &slint::Timer, src: Rc<RefCell<Source>>) {
             u.window().request_redraw();
         }
         drop(s);
-        if unsafe { GetAsyncKeyState(1) } as u16 & 0x8000 == 0 { u.invoke_drag_end(); }  // VK_LBUTTON up
+        if unsafe { GetAsyncKeyState(if GetSystemMetrics(SM_SWAPBUTTON) != 0 { 2 } else { 1 }) } as u16 & 0x8000 == 0 { u.invoke_drag_end(); }  // the primary button up
     });
 }
 

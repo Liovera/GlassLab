@@ -169,6 +169,7 @@ html,body,.app-frame,.titlebar,.actionbar{background:transparent!important;box-s
 .btn:active:not(:disabled),.rail-update-btn:active{background:linear-gradient(180deg,#0c3f88,#0a2f66 50%,#061f47 50%,#0c3f88)!important;box-shadow:inset 0 1px 3px #000!important}
 .btn:disabled{background:#ffffff10!important;color:#7590b5!important;box-shadow:none!important;opacity:1}
 .btn svg{color:#fff}
+.btn:disabled svg{opacity:.4;filter:grayscale(1)}  /* the icons are pictures: a colour can't grey them */
 .actionbar .rail-update-btn{height:40px!important;border-radius:6px!important;font:400 12px/1.3 "Segoe UI",system-ui,sans-serif!important}
 .rail-update-btn.has-update{box-shadow:inset 0 1px 0 #ffffff50,0 0 0 1px #ffc23d80,0 0 8px #ffc23d60!important}
 
@@ -184,7 +185,7 @@ html,body,.app-frame,.titlebar,.actionbar{background:transparent!important;box-s
 
 /* ---- radio buttons: VODKA's segmented choices (GlassLab's TRadio, lab/ref/w7/Radio Button_*.svg) ---- */
 .segmented{background:none!important;padding:2px 0!important;gap:4px 14px!important;box-shadow:none!important}
-.seg-btn,.seg-btn:hover:not(:disabled):not([aria-checked="true"]),.seg-btn[aria-checked="true"]{position:relative;min-height:20px;height:auto!important;font:400 13px/1.3 "Segoe UI",system-ui,sans-serif!important;padding:1px 2px 1px 19px!important;
+.seg-btn,.seg-btn:hover:not(:disabled):not([aria-checked="true"]),.seg-btn[aria-checked="true"]{position:relative;min-height:20px;height:auto!important;font:400 13px/1.3 "Segoe UI",system-ui,sans-serif!important;padding-block:1px!important;padding-inline:19px 2px!important;
  background:none!important;color:var(--fg)!important;font-weight:400!important;border:0!important;box-shadow:none!important;outline-offset:0}
 .seg-btn::before,.seg-btn::after{content:"";position:absolute;inset-inline-start:0;top:50%;border-radius:50%;box-sizing:border-box;transition:opacity .15s,border-color .3s}
 .seg-btn::before{width:13px;height:13px;margin-top:-6.5px;border:1px solid #a6a6a6;box-shadow:inset 0 0 0 1px #eaeaea;
@@ -306,6 +307,7 @@ input[type="checkbox"]:not([role="switch"]):checked{background:var(--aero-tick) 
  border-radius:50%!important;background:var(--ax-more) 0 0/19px 60px no-repeat!important;box-shadow:none!important}
 #launch-more:hover:not(:disabled){background-position:0 -40px!important}
 #launch-more:active:not(:disabled){background-position:0 -20px!important}
+#launch-more:disabled{opacity:.4!important}
 #launch-more svg{display:none}
 /* ==== end AeroXP ==== */
 
@@ -413,3 +415,36 @@ input[type="checkbox"]:not([role="switch"]):checked{background:var(--aero-tick) 
 #changed-filter[aria-pressed="true"]::before{content:var(--aero-show-all,"Show all");font:400 13px "Segoe UI",system-ui,sans-serif}
 #changed-filter[aria-pressed="true"] #changed-count{font:400 13px "Segoe UI",system-ui,sans-serif;color:#9dbbe0!important;margin-inline-start:6px}
 #changed-filter[aria-pressed="true"]:hover #changed-count{color:#e3f0ff!important}
+
+/* ---- the settings-profile flyout and the components' "…" menus: Windows 7's notification-area flyout (blurred glass,
+   a sheen, a light inner rim); the flyout's icons as toolbar buttons and the menus' items as menu rows, both lighting up
+   as glass boxes; the list as an Aero combo box ---- */
+#settings-profile-bar,.component-menu{padding:12px 14px 13px!important;border:1px solid #000c!important;border-radius:6px!important;color:#fff;
+ background:linear-gradient(180deg,#ffffff26 0%,#ffffff0d 38%,#ffffff00 39%),linear-gradient(180deg,#1d3d6acc,#0a1c3ae6)!important;
+ backdrop-filter:blur(10px) saturate(1.4);box-shadow:inset 0 0 0 1px #ffffff40,inset 0 1px 0 #ffffff70,0 0 0 1px #9fd0ff1f,0 8px 26px #000b,0 0 16px #4aa3ff26!important}
+#settings-profile-bar .profile-note{margin:0 0 10px!important;padding:0 0 9px;border-bottom:1px solid #0006;box-shadow:0 1px 0 #ffffff1c;
+ font:400 12px/1.45 "Segoe UI",system-ui,sans-serif!important;color:#c3d6ee!important;text-shadow:0 1px 1px #000}
+/* a label hovered counts as its control hovered: the heading would light the list up */
+#settings-profile-bar .profile-note label{pointer-events:none;font:400 15px/1.3 "Segoe UI",system-ui,sans-serif!important;color:#fff!important;text-shadow:0 1px 1px #000,0 0 6px #4aa3ff66}
+#settings-profile-bar .profile-controls{gap:3px!important;align-items:center}
+#settings-profile-bar .select-wrap{margin-inline-end:6px}
+#settings-profile-bar .select-native{height:26px!important;border:1px solid #000!important;border-radius:3px!important;text-shadow:0 1px 1px #000;
+ background:var(--aero-chevron) right 9px center/9px 5px no-repeat,linear-gradient(180deg,#ffffff30 0%,#ffffff12 48%,#00000033 52%,#ffffff0d 100%),#16304f!important;
+ box-shadow:inset 0 1px 0 #ffffff40,inset 0 0 0 1px #ffffff14!important}
+#settings-profile-bar .select-native:hover{background:var(--aero-chevron) right 9px center/9px 5px no-repeat,var(--aero-gloss-blue)!important;box-shadow:inset 0 1px 0 #ffffff70,0 0 6px #4aa3ff!important}
+.component-menu{gap:1px!important;padding:3px!important;border-radius:4px!important;min-width:150px}
+.component-menu .btn{justify-content:flex-start!important;gap:8px;width:100%;min-height:26px;padding:2px 22px 2px 8px!important;
+ font:400 13px "Segoe UI",system-ui,sans-serif!important}
+#settings-profile-bar .btn.icon-only,.btn.component-more{width:30px!important;height:28px!important;min-height:28px}
+#settings-profile-bar .btn.icon-only,.component-menu .btn,.btn.component-more{border:1px solid transparent!important;border-radius:3px!important;
+ background:transparent!important;box-shadow:none!important;transition:background-color .3s,border-color .3s,box-shadow .3s}
+#settings-profile-bar .btn.icon-only:hover:not(:disabled),.component-menu .btn:hover:not(:disabled),.btn.component-more:hover:not(:disabled),.btn.component-more:has(+:popover-open){border-color:#000a!important;transition-duration:.12s;
+ background:linear-gradient(180deg,#ffffff3a 0%,#ffffff18 48%,#ffffff05 52%,#ffffff14 100%)!important;box-shadow:inset 0 0 0 1px #ffffff40,0 0 6px #4aa3ff66!important}
+#settings-profile-bar .btn.icon-only:active:not(:disabled),.component-menu .btn:active:not(:disabled),.btn.component-more:active:not(:disabled){background:linear-gradient(180deg,#00000040,#ffffff10)!important;box-shadow:inset 0 1px 3px #000,inset 0 0 0 1px #ffffff1c!important}
+#settings-profile-bar .btn.icon-only[data-action=profile-delete]:hover:not(:disabled){box-shadow:inset 0 0 0 1px #ffffff40,0 0 6px #ff503c80!important}
+
+/* ---- the folder icon (Open folder): AeroXP has none, so our own Windows 7 style manila folder, a page showing in it,
+   swapped in for VODKA's line icon as the AeroXP section does ---- */
+.app-frame svg:has(>path[d^="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3"]){min-width:16px;min-height:16px;stroke:none!important;color:transparent!important;
+ background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22b%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23e9be55%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c48a22%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22f%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff1b8%22%2F%3E%3Cstop%20offset%3D%22.45%22%20stop-color%3D%22%23f9d36e%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e3a536%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22p%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23dfe9f5%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M2.5%207.5A1.5%201.5%200%200%201%204%206h7l2.2%202.5H28A1.5%201.5%200%200%201%2029.5%2010v15.5A1.5%201.5%200%200%201%2028%2027H4a1.5%201.5%200%200%201-1.5-1.5Z%22%20fill%3D%22url(%23b)%22%20stroke%3D%22%239a6614%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%229.5%22%20width%3D%2220%22%20height%3D%2212%22%20rx%3D%22.5%22%20fill%3D%22url(%23p)%22%20stroke%3D%22%238aa3c2%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M8.5%2012.5h15M8.5%2015h15M8.5%2017.5h10%22%20stroke%3D%22%239db9dd%22%20stroke-width%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M2.5%2013.5A1.5%201.5%200%200%201%204%2012h24a1.5%201.5%200%200%201%201.5%201.5v12A1.5%201.5%200%200%201%2028%2027H4a1.5%201.5%200%200%201-1.5-1.5Z%22%20fill%3D%22url(%23f)%22%20stroke%3D%22%23a8741a%22%2F%3E%3Cpath%20d%3D%22M4%2013.2h24%22%20stroke%3D%22%23fffbe6%22%20stroke-width%3D%221.2%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.9%22%2F%3E%3Cpath%20d%3D%22M3.5%2019.5Q16%2017%2028.5%2019.5V14A1%201%200%200%200%2027.5%2013h-23a1%201%200%200%200-1%201Z%22%20fill%3D%22%23fff%22%20opacity%3D%22.28%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat}
+.app-frame svg:has(>path[d^="M2 4.2A1.2 1.2 0 0 1 3.2 3h3l1.3"])>*{display:none}

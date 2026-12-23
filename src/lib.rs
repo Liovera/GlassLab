@@ -156,6 +156,8 @@ pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, sl
         let (from, at) = (cursor(), c.window().position());
         let (w, p, pt, m) = (w.clone(), pane.clone(), paint.clone(), Rc::downgrade(&mover));
         let mut last = Instant::now() - Duration::from_secs(1);
+        // VK_LBUTTON, or VK_RBUTTON with the buttons swapped: GetAsyncKeyState reads the physical one
+        let primary = if unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetSystemMetrics(windows_sys::Win32::UI::WindowsAndMessaging::SM_SWAPBUTTON) } != 0 { 2 } else { 1 };
         mover.start(slint::TimerMode::Repeated, Duration::from_millis(4), move || {
             let Some(c) = w.upgrade() else { return };
             let now = cursor();
@@ -173,8 +175,8 @@ pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, sl
                 }
             }
             drop(p);
-            let up = unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(1) } as u16 & 0x8000 == 0;
-            if up { if let Some(m) = m.upgrade() { m.stop(); } }  // VK_LBUTTON let go
+            let up = unsafe { windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(primary) } as u16 & 0x8000 == 0;
+            if up { if let Some(m) = m.upgrade() { m.stop(); } }
         });
     });
     OwnGlass { _redraw: redraw, drag }

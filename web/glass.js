@@ -3,6 +3,7 @@
 //                 web::draw_js, in physical px from the page's top left; false while the page has no canvas yet
 //   --phx         one physical pixel in CSS px, for what aero.css draws pixel for pixel (the caption buttons)
 //   aeroFrame     aeroFrame(basic, color): AeroXP's opaque Basic frame, or the glass tinted "#rrggbb"
+//   aeroPaused    set by the app while the window is hidden or minimized, which the page can't always tell: stops #aero-rays
 //   web fonts  the page's own are dropped, for Windows 7's Segoe UI (aero.css)
 //   data-aero-tag on VODKA's .row-tag tags: "green" for DLSS ones
 //   #aero-intro   a startup intro over the page as it loads, paced like a console's boot (traced frame by frame from a
@@ -115,8 +116,8 @@
     const base = (u, t) => 0.53 + 0.05 * u + 0.035 * Math.sin(u * 5.2 - t * 0.35) + 0.015 * Math.sin(u * 11 + t * 0.5);
     const STRANDS = 16, N = 64;
     const start = performance.now();
-    let gone = false, skipped = false;
-    const end = () => { if (!gone) { gone = true; raysIn = 1; el.remove(); } };
+    let gone = false, skipAt = 0;
+    const end = () => { if (!gone) { gone = true; raysIn = 1; el.remove(); removeEventListener('keydown', skip, true); } };
     const draw = now => {
       if (gone) return;
       const t = (now - start) / 1000, rt = now / 1000;   // the intro's time, and the ribbons' (as #aero-rays draws them)
@@ -189,13 +190,18 @@
       x.restore();
       x.filter = 'none';
       mark.style.opacity = ease(ramp(t, T.logoIn)) * (1 - ease(ramp(t, T.logoOut)));
-      raysIn = hand;
+      raysIn = skipAt ? Math.max(hand, Math.min(1, (now - skipAt) / 250)) : hand;   // skipped: they fade in as it fades out
       requestAnimationFrame(draw);
     };
     requestAnimationFrame(draw);
-    const skip = () => { skipped = true; el.style.transition = 'opacity .25s'; el.style.opacity = 0; setTimeout(end, 260); };
+    // the key that skips it does nothing else: the page has shortcuts of its own
+    function skip(e) {
+      if (e.type === 'keydown') { e.preventDefault(); e.stopImmediatePropagation(); }
+      if (skipAt) return;
+      skipAt = performance.now(); el.style.transition = 'opacity .25s'; el.style.opacity = 0; setTimeout(end, 260);
+    }
     el.addEventListener('mousedown', skip);
-    addEventListener('keydown', skip, { once: true });
+    addEventListener('keydown', skip, true);
   }
 
   // The light ribbons: each a band between two cubic curves sweeping up from the bottom left, filled with light that
@@ -206,12 +212,16 @@
     const c = document.createElement('canvas');
     c.id = 'aero-rays';
     const x = c.getContext('2d');
-    let last = 0;
+    let last = 0, top = 0;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const draw = now => {
       requestAnimationFrame(draw);
+      if (document.hidden || window.aeroPaused) return;
+      // the page area scrolls, the ribbons stay
+      const s = c.parentElement?.scrollTop ?? 0;
+      if (s !== top) { top = s; c.style.transform = 'translateY(' + s + 'px)'; }
       // every frame while the intro hands over (it's drawing the same ribbons over them), else 30 a second
-      if (document.hidden || (raysIn === 1 && now - last < 33)) return;
+      if (raysIn === 1 && now - last < 33) return;
       last = now;
       const host = document.querySelector('.app-frame .canvas');
       if (!host) return;

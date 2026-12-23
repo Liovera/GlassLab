@@ -6,12 +6,12 @@
 //! Composing takes about 100 ms, so after the first scene it runs on a thread of its own: the window keeps drawing
 //! with the last scene until the new one is in, instead of stopping for it.
 //! shortcut: desktop icons, other windows' shadows and anything drawn outside a window's own content are missing;
-//! a window that can't draw itself off screen shows black; changes inside windows (video, typing) show up to
+//! a window that can't draw itself off screen shows black, one that isn't answering doesn't show; changes inside windows (video, typing) show up to
 //! REFRESH late.
 use crate::frosted::{Frosted, BEST};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::{Duration, Instant};
-use windows_sys::Win32::{Foundation::{HWND, RECT}, Graphics::{Dwm::*, Gdi::*}, Storage::Xps::PrintWindow,
+use windows_sys::Win32::{Foundation::{GetLastError, ERROR_ACCESS_DENIED, HWND, RECT}, Graphics::{Dwm::*, Gdi::*}, Storage::Xps::PrintWindow,
     UI::WindowsAndMessaging::*};
 
 const REFRESH: Duration = Duration::from_secs(2);
@@ -31,6 +31,12 @@ fn shown(h: HWND) -> bool {
         DwmGetWindowAttribute(h, DWMWA_CLOAKED as u32, &mut cloaked as *mut u32 as _, 4);
         IsWindowVisible(h) != 0 && IsIconic(h) == 0 && cloaked == 0
     }
+}
+
+/// A window whose app isn't answering (some refuse the question, being elevated: those aren't hung)
+fn hung(h: HWND) -> bool {
+    let mut r = 0usize;
+    unsafe { SendMessageTimeoutW(h, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 50, &mut r) == 0 && GetLastError() != ERROR_ACCESS_DENIED }
 }
 
 /// The shown windows under ours with their bounds, top down: when this changes, the scene has to be rebuilt
@@ -62,6 +68,7 @@ fn compose(under: Vec<(usize, [i32; 4])>) -> Option<Scene> {
         SetWindowOrgEx(dc, 0, 0, std::ptr::null_mut());
         for &(win, [l, t, r, b]) in under.iter().rev() {
             let win = win as HWND;
+            if hung(win) { continue; }  // PrintWindow would wait for it
             let mut full: RECT = std::mem::zeroed();
             if GetWindowRect(win, &mut full) == 0 { continue; }
             let (fw, fh) = (full.right - full.left, full.bottom - full.top);

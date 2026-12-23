@@ -6,7 +6,7 @@ use crate::frosted::{self, Frosted};
 
 /// web/aero.css: the page's look; its generated sections come from web/gen
 pub const CSS: &str = include_str!("../web/aero.css");
-/// web/glass.js: the glass canvas, --phx and aeroFrame(basic, color)
+/// web/glass.js: the glass canvas, --phx, aeroFrame(basic, color), the intro, the light ribbons (its header lists it all)
 pub const GLASS_JS: &str = include_str!("../web/glass.js");
 
 /// Every third screen pixel: the glass is frosted, so it looks the same for a ninth of the data

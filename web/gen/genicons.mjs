@@ -51,11 +51,13 @@ ${rules}.app-frame svg:is(${Object.values(icons).flatMap(([, d]) => d).map(d => 
  border-radius:50%!important;background:var(--ax-more) 0 0/19px 60px no-repeat!important;box-shadow:none!important}
 #launch-more:hover:not(:disabled){background-position:0 -40px!important}
 #launch-more:active:not(:disabled){background-position:0 -20px!important}
+#launch-more:disabled{opacity:.4!important}
 #launch-more svg{display:none}
 /* ==== end AeroXP ==== */
 `;
-let old = fs.readFileSync(cssFile, 'utf8').replace(/\r\n/g, '\n');
-const a = old.indexOf('/* ==== AeroXP'), b = old.indexOf('/* ==== end AeroXP ==== */');
-old = a >= 0 ? old.slice(0, a) + old.slice(b + '/* ==== end AeroXP ==== */\n'.length) : old;
-fs.writeFileSync(cssFile, old.trimEnd() + '\n\n' + css);
+const old = fs.readFileSync(cssFile, 'utf8').replace(/\r\n/g, '\n');
+const end = '/* ==== end AeroXP ==== */\n';
+const a = old.indexOf("/* ==== AeroXP's icons"), b = old.indexOf(end);
+if (a < 0 || b < a) throw new Error('section not found');
+fs.writeFileSync(cssFile, old.slice(0, a) + css + old.slice(b + end.length));
 console.log('ok', (css.length / 1024).toFixed(1) + ' KiB');
