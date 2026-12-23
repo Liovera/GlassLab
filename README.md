@@ -31,7 +31,8 @@ import { AeroWindow, TButton } from "@aero";
 ```
 
 Give the window `no-frame: true` and a transparent background, call `glass_lab::round_corners` on its HWND once it is
-shown, and `glass_lab::start_drag` when `AeroWindow`'s caption is pressed.
+shown and `glass_lab::own_glass` to draw its glass (keep what it returns as long as the window). Give
+`AeroWindow`'s `drag` callback the glass's `dragger()`: the glass is drawn all the way as the window moves.
 
 ## The lab
 

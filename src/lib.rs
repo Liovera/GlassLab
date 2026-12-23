@@ -7,7 +7,7 @@
 //!   Cargo.toml   [profile.dev.package.glass_lab] opt-level = 3   (the glass's pixel loops crawl unoptimized, and a
 //!                library's own profile settings don't reach the app that uses it)
 //! Draw the window with no-frame and a transparent background, call round_corners on its HWND once it's shown,
-//! own_glass to draw its glass, and its dragger (or start_drag, Windows' own move) when AeroWindow's caption is pressed.
+//! own_glass to draw its glass, and its dragger when AeroWindow's caption is pressed.
 pub mod behind;   // what's behind a window, composed by us
 pub mod frosted;  // our own glass backdrop, after Figma's Glass effect (fitted by the lab's --fit)
 pub mod web;      // the same Aero, and its glass, for a web page in a window we don't own (VODKA's launcher)
@@ -63,7 +63,9 @@ pub fn round_corners_soon<C: slint::ComponentHandle + 'static>(c: &C) {
 
 /// Our own caption was pressed: let Windows move the window (with snapping), like a press on a native caption.
 /// Runs after the press is handled. Slint never sees the release once Windows runs the move, so its grab is ended
-/// first, or every later click would go to the caption.
+/// first, or every later click would go to the caption. Windows' move holds up our event loop: the glass isn't drawn
+/// until the window is let go.
+#[deprecated = "the glass stands still while the window moves: use OwnGlass::dragger"]
 pub fn start_drag<C: slint::ComponentHandle + 'static>(c: &C) {
     let w = c.as_weak();
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {
