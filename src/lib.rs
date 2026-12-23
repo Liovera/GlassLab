@@ -111,11 +111,14 @@ fn cursor() -> slint::PhysicalPosition {
     slint::PhysicalPosition::new(p.x, p.y)
 }
 
+/// Glass's `bands`, in physical px, for a window at `at`
+pub fn bands(at: slint::PhysicalPosition) -> f32 { at.x as f32 + at.y as f32 * 0.3057 }
+
 /// Our own glass, after Figma's (frosted.rs): keeps its Glass's backdrop drawn from what's behind the window,
 /// redrawn as that changes or the window moves. `set` gets the picture and where it goes (x, y, width, height in
-/// the window's logical px), for Glass's backdrop properties (AeroWindow and AeroFrame have them). While the window
+/// the window's logical px) and the place of the glass's bands, for Glass's backdrop properties and `bands` (AeroWindow and AeroFrame have them). While the window
 /// is hidden it draws nothing. Moved with OwnGlass::dragger, the glass is drawn frame by frame with the window.
-pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, slint::Image, [f32; 4]) + 'static) -> OwnGlass {
+pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, slint::Image, [f32; 5]) + 'static) -> OwnGlass {
     use std::{cell::RefCell, rc::Rc, time::Duration};
     let pane = Rc::new(RefCell::new(Pane::default()));
     // draws the glass for the window at `at`; false while there's nothing behind yet
@@ -126,7 +129,7 @@ pub fn own_glass<C: slint::ComponentHandle + 'static>(c: &C, set: impl Fn(&C, sl
         let b = frosted::pane(f, at.x, at.y, size.width as usize, size.height as usize, &frosted::BEST, 2);
         let s = c.window().scale_factor();
         let img = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&b.rgba, b.w as u32, b.h as u32));
-        set(c, img, [(b.x - at.x) as f32 / s, (b.y - at.y) as f32 / s, (b.w * 2) as f32 / s, (b.h * 2) as f32 / s]);
+        set(c, img, [(b.x - at.x) as f32 / s, (b.y - at.y) as f32 / s, (b.w * 2) as f32 / s, (b.h * 2) as f32 / s, bands(at) / s]);
         p.drawn = Some((at, size));
         true
     });

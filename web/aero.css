@@ -30,8 +30,8 @@ html,body,.app-frame,.titlebar,.actionbar{background:transparent!important;box-s
 #aero-glass{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 #aero-glass canvas{position:absolute;left:0;top:0;width:100%;height:100%}
 /* GlassLab's banded tint, darkened to WMP's smoke, and AeroFrame's dark and light edge lines */
-#aero-glass::after{content:"";position:absolute;inset:0;background:linear-gradient(107deg,var(--glass-light) 11.7%,var(--glass-dark) 42.7%,var(--glass-light) 42.7%,var(--glass-dark) 82.7%,var(--glass-light) 82.7%);
- box-shadow:inset 0 0 0 1px #000,inset 0 0 0 2px #ffffff40}
+#aero-glass::after{content:"";position:absolute;inset:0 auto 0 var(--aero-bands,0px);width:calc(200vw + 30.57vh);background:linear-gradient(107deg,var(--glass-light) 5.85%,var(--glass-dark) 21.35%,var(--glass-light) 21.35%,var(--glass-dark) 41.35%,var(--glass-light) 41.35%,var(--glass-light) 55.85%,var(--glass-dark) 71.35%,var(--glass-light) 71.35%,var(--glass-dark) 91.35%,var(--glass-light) 91.35%)}
+#aero-glass::before{content:"";position:absolute;inset:0;z-index:1;box-shadow:inset 0 0 0 1px #000,inset 0 0 0 2px #ffffff40}
 
 /* ---- caption buttons: GlassLab's CaptionButtons, generated from ui/aero.slint (web/gen/gencap.mjs): Windows 7's 96 dpi set
    below 125 %, its 120 dpi set from 125 %, in physical pixels (--phx, set from devicePixelRatio) ---- */

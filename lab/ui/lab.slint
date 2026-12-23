@@ -191,6 +191,7 @@ export component LabWindow inherits Window {
     in property <length> backdrop-y;
     in property <length> backdrop-width;
     in property <length> backdrop-height;
+    in property <length> bands;
     title: "Glass lab";
     no-frame: true;
     background: transparent;
@@ -210,7 +211,7 @@ export component LabWindow inherits Window {
 
         if !root.glass-only: AeroWindow {
             backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
-            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height; bands: root.bands;
             title: root.title-text; maximizable: root.maximizable; t-min: "Minimize"; t-max: "Maximize"; t-close: "Close";
             drag => { root.drag(); } minimize => { root.minimize(); } close-window => { root.close-window(); }
             VerticalLayout {
@@ -227,7 +228,7 @@ export component LabWindow inherits Window {
         if root.glass-only: Glass {
             border-radius: root.compare ? 0 : 8px;
             backdrop: root.backdrop; backdrop-x: root.backdrop-x; backdrop-y: root.backdrop-y;
-            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height;
+            backdrop-width: root.backdrop-width; backdrop-height: root.backdrop-height; bands: root.bands;
             TouchArea {
                 pointer-event(e) => {
                     if (e.kind != PointerEventKind.down) { return; }

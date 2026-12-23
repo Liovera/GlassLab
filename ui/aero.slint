@@ -229,6 +229,10 @@ export component Glass inherits Rectangle {
     in property <length> backdrop-y;
     in property <length> backdrop-width;   // 0: the glass's
     in property <length> backdrop-height;
+    // the slanted bands stay where they are on screen as the window moves, like Windows 7's: how far along them it is,
+    // x + 0.3057 y (the bands' slope) of its place on screen (own_glass gives it). They repeat after `tile`
+    in property <length> bands;
+    property <length> tile: max(1px, root.width + root.height * 0.3057);
     in property <brush> rim: #ffffff48;
     property <color> light: Aero.tint.with-alpha(0.2);
     property <color> dark: Aero.tint.darker(1.07).with-alpha(0.2);  // brightness / 2.07: #00b2ff gives #00567b
@@ -240,10 +244,36 @@ export component Glass inherits Rectangle {
         height: root.backdrop-height > 0 ? root.backdrop-height : root.height;
     }
     Rectangle {
-        background: @linear-gradient(107deg, root.light 0%, root.light 11.7%, root.dark 42.7%, root.light 42.7%, root.dark 82.7%, root.light 82.7%, root.light 100%);
+        // two tiles, moved by less than one
+        x: -mod(mod(root.bands, root.tile) + root.tile, root.tile); width: root.width + root.tile;
+        background: @linear-gradient(107deg, root.light 0%, root.light 5.85%, root.dark 21.35%, root.light 21.35%, root.dark 41.35%, root.light 41.35%, root.light 55.85%, root.dark 71.35%, root.light 71.35%, root.dark 91.35%, root.light 91.35%, root.light 100%);
+    }
+    Rectangle {
         border-radius: root.border-radius;
         border-width: 1px;
         border-color: root.rim;
+    }
+}
+
+// The white glow that keeps text readable on any glass; give it the text's box. Windows 7 stretches one picture (its theme's
+// TEXTGLOW) round the text: 17 px past its sides, 8 above, 10 below, the 23 px ends as they are, whatever the scale, so
+// at 100 % it's as wide in pixels as at 125 %. glow.png is ours: 61 % white, fading over 23 px at the sides and 12 px at the
+// top and bottom, measured on Windows 7 screenshots at 96 and 120 dpi
+component TextGlow inherits Rectangle {
+    // a pixel up to 125 %, then growing with the text. All on whole pixels, so no seams show between the three pieces
+    property <length> unit: max(1phx, 0.8px);
+    property <length> out: round(17 * self.unit / 1phx) * 1phx;
+    property <length> end: round(23 * self.unit / 1phx) * 1phx;
+    property <length> left: round(root.absolute-position.x / 1phx) * 1phx - root.absolute-position.x - self.out;
+    property <length> middle: max(0, round((root.width + 2 * self.out - 2 * self.end) / 1phx)) * 1phx;
+    for piece in [
+        { x: 0px, width: root.end, clip: 0, clip-width: 23 },
+        { x: root.end, width: root.middle, clip: 23, clip-width: 1 },
+        { x: root.end + root.middle, width: root.end, clip: 24, clip-width: 23 },
+    ]: Image {
+        x: root.left + piece.x; width: piece.width;
+        y: -8 * root.unit; height: root.height + 18 * root.unit;
+        source: @image-url("glow.png"); source-clip-x: piece.clip; source-clip-width: piece.clip-width; image-fit: fill;
     }
 }
 
@@ -282,17 +312,11 @@ export component AeroWindow inherits AeroFrame {
             TouchArea {
                 pointer-event(e) => { if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.drag(); } }
             }
-            // the white glow behind the title that keeps it readable on any desktop, fitted to lab/ref/win7.png and
-            // checked against win7_96.png, so it scales with the window: a 24 px tall box to 2.4 px short of the title's
-            // end, from the window's left edge (over the icon) or, with no icon, from 2.4 px into the title; blurred
-            // (sigma 8.8 px), white at 75 %
-            // (only its shadow shows: a box casts one only with a background, so the box sits above the window,
-            // which clips it, and the shadow is moved down to where the glow goes)
-            Rectangle {
-                x: root.icon.width > 0 ? -6px - 1phx : title-row.x + title.x + 2.4px; y: 2.4px - 100px; height: 24px;
-                width: title-row.x + title.x + title.width - 2.4px - self.x;
-                background: white;
-                drop-shadow-offset-y: 100px; drop-shadow-blur: 17.6px; drop-shadow-color: #ffffffbf;
+            // with an icon the glow comes from beyond the window's left edge, over the icon (lab/ref/win7.png and win7_96.png)
+            TextGlow {
+                property <length> from: root.icon.width > 0 ? -30px : title-row.x + title.x;
+                x: self.from; width: title-row.x + title.x + title.width - self.from;
+                y: (parent.height - self.height) / 2; height: title.preferred-height;
             }
             title-row := HorizontalLayout {
                 padding-left: 1px; spacing: 3px; alignment: start;
@@ -578,23 +602,15 @@ export component TProgress inherits Rectangle {
     }
 }
 
-// Text straight on the glass as Windows 7 draws it: black, over the caption title's soft white glow (fitted to
-// lab/ref/win7.png, then toned down a little for longer text: from 3.5 px into the text to 3.5 px short of its end,
-// 1.6 times the font size tall, blurred 16 px, white at 69 %). Sized to its text plus room for the glow; place it by
-// its text with x/y minus `pad`.
+// Text straight on the glass as Windows 7 draws it: black, over the caption title's soft white glow. Sized to its text
+// plus room for the glow; place it by its text with x/y minus `pad`.
 export component GlassText inherits Rectangle {
     in property <string> text;
     in property <length> font-size: Aero.font-size;
-    out property <length> pad: self.font-size / 2 + 26px;  // the glow box's overhang (half the font size) and its blur, so nothing of it is cut
+    out property <length> pad: 20px;  // more than the glow reaches
     width: t.preferred-width + 2 * self.pad;
     height: t.preferred-height + 2 * self.pad;
     clip: true;
-    // only its shadow shows: the box sits far above, clipped away, and its shadow is moved back down
-    Rectangle {
-        x: root.pad + 3.5px; y: (parent.height - self.height) / 2 - 1000px;
-        width: max(0, t.preferred-width - 7px); height: root.font-size * 1.6;
-        background: white;
-        drop-shadow-offset-y: 1000px; drop-shadow-blur: 16px; drop-shadow-color: #ffffffb0;
-    }
+    TextGlow { x: root.pad; y: root.pad; width: t.preferred-width; height: t.preferred-height; }
     t := Text { x: root.pad; y: root.pad; text: root.text; font-size: root.font-size; color: #000000; }
 }

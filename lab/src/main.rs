@@ -40,6 +40,7 @@ impl Source {
         u.set_backdrop_y((b.y - at.y) as f32 / s);
         u.set_backdrop_width((b.w * step) as f32 / s);
         u.set_backdrop_height((b.h * step) as f32 / s);
+        if self.photo.is_none() { u.set_bands(glass_lab::bands(at) / s); }  // the photo tests compare them as in Figma
         u.set_backdrop(slint::Image::from_rgba8(SharedPixelBuffer::clone_from_slice(&b.rgba, b.w as u32, b.h as u32)));
         self.drawn = Some((at, size));
     }

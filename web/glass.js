@@ -76,6 +76,9 @@
     for (let i = 0; i < s.length; i++) d[i] = s.charCodeAt(i);
     c.getContext('2d').putImageData(new ImageData(d, pw, ph), 0, 0);
     Object.assign(c.style, { left: x / r + 'px', top: y / r + 'px', width: pw * step / r + 'px', height: ph * step / r + 'px' });
+    // the bands stay in place on screen, as Glass's in ui/aero.slint
+    const tile = innerWidth + innerHeight * 0.3057, at = (screenX + screenY * 0.3057) % tile;
+    c.parentElement.style.setProperty('--aero-bands', -(at + tile) % tile + 'px');
     return true;
   };
   window.aeroFrame = (basic, color) => {
