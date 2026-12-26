@@ -12,6 +12,7 @@ pub mod behind;   // what's behind a window, composed by us
 mod live;         // the same from the GPU, as it changes
 pub mod frosted;  // our own glass backdrop, after Figma's Glass effect (fitted by the lab's --fit)
 pub mod web;      // the same Aero, and its glass, for a web page in a window we don't own (VODKA's launcher)
+pub mod shell32;  // Windows' own icons, all in here, by name
 
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::Graphics::Dwm::DwmSetWindowAttribute;

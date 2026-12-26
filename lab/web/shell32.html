@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- cargo run -p lab with the shell32 option puts the names in and opens it beside the unpacked pictures -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>shell32 icons</title>
+<style>
+body{font:12px "Segoe UI",sans-serif;margin:16px;background:#f0f4f9;color:#1e395b}
+header{position:sticky;top:0;padding:8px 0;background:inherit;z-index:1}
+input{font:inherit;padding:4px 8px;width:260px}
+[hidden]{display:none!important}
+section{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px}
+button{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:3px;padding:6px 2px;overflow-wrap:anywhere}
+button:hover,button:focus-visible{background:#dcebfc;border-color:#7da2ce}
+img{display:block;margin:0 auto 4px;width:48px;height:48px;object-fit:scale-down}
+</style>
+<header><input type="search" placeholder="shell32.dll/16" aria-label="Filter by name"> <span role="status">Click a picture to copy its name</span></header>
+<main></main>
+<script>
+const names = `/*NAMES*/`.split('\n').sort(new Intl.Collator('en', { numeric: true }).compare);
+const main = document.querySelector('main'), said = document.querySelector('span');
+for (const dir of new Set(names.map(n => n.split('/')[0]))) {
+  main.insertAdjacentHTML('beforeend', `<h2>${dir}</h2><section>` + names.filter(n => n.startsWith(dir + '/')).map(n =>
+    `<button title="${n}"><img loading="lazy" alt="" src="${n}">${n.split('/')[1]}</button>`).join('') + '</section>');
+}
+main.onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  await navigator.clipboard.writeText(b.title); said.textContent = 'Copied ' + b.title;
+};
+document.querySelector('input').oninput = e => {
+  for (const b of main.querySelectorAll('button')) b.hidden = !b.title.toLowerCase().includes(e.target.value.toLowerCase());
+  for (const s of main.querySelectorAll('section')) s.hidden = s.previousSibling.hidden = !s.querySelector('button:not([hidden])');
+};
+</script>
+</html>

@@ -8,6 +8,7 @@
 //!   --win7      the Windows 7 reference's lake photo at 125 %, the window where its Notepad is: win7.ps1 then diffs
 //!               the caption against ref/win7.png
 //!   --web       the web theme's gallery (web/gallery.html), in the browser
+//!   --shell32 every Windows icon in the library (glass_lab::shell32) with its name, in the browser
 //!   --fit       search glass.rs's parameters against Figma's render, and time the costly parts (fit.rs)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use glass_lab::behind as capture;  // the glass itself lives in the library now
@@ -88,10 +89,27 @@ fn web_gallery() {
     std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
 }
 
+/// Every picture in glass_lab::shell32, unpacked to the temp folder, on a page that copies a clicked one's name
+fn shell32_gallery() {
+    use glass_lab::shell32;
+    let dir = std::env::temp_dir().join("glasslab-shell32");
+    for n in shell32::names() {
+        let to = dir.join(n);
+        std::fs::create_dir_all(to.parent().unwrap()).expect("can't make the icons' folder");
+        std::fs::write(to, shell32::file(n).unwrap()).expect("can't write an icon");
+    }
+    let out = dir.join("index.html");
+    let names = shell32::names().collect::<Vec<_>>().join("\n");
+    std::fs::write(&out, include_str!("../web/shell32.html").replace("/*NAMES*/", &names)).expect("can't write the gallery page");
+    println!("{}", out.display());
+    std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
+}
+
 fn main() {
     let arg = |f: &str| std::env::args().any(|a| a == f);
     if arg("--fit") { return fit::run(); }
     if arg("--web") { return web_gallery(); }
+    if arg("--shell32") { return shell32_gallery(); }
     let (compare, win7) = (arg("--compare"), arg("--win7"));
     if compare { std::env::set_var("SLINT_SCALE_FACTOR", "1"); }  // Figma's pixels are screen pixels
     if win7 { std::env::set_var("SLINT_SCALE_FACTOR", "1.25"); }  // the Windows 7 reference was taken at 125 %

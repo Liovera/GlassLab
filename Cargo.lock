@@ -1471,6 +1471,8 @@ dependencies = [
 name = "glass_lab"
 version = "0.3.0"
 dependencies = [
+ "image",
+ "miniz_oxide 0.8.9",
  "raw-window-handle",
  "slint",
  "windows",

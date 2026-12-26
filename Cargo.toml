@@ -9,6 +9,8 @@ links = "glass_lab"  # only to pass ui/aero.slint's path to users' build scripts
 [dependencies]
 slint = { version = "1.19", features = ["raw-window-handle-06"] }
 raw-window-handle = "0.6"
+image = { version = "0.25", default-features = false, features = ["ico"] }  # not used here: lets Slint, which decodes with it, read .ico files
+miniz_oxide = "0.8"  # shell32.rs; Slint brings it in anyway
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_Graphics_Dwm", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_UI_HiDpi", "Win32_Storage_Xps"] }
 windows = { version = "0.62", features = ["Foundation_Metadata", "Graphics_Capture", "Graphics_DirectX_Direct3D11", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Dxgi_Common", "Win32_System_WinRT_Direct3D11", "Win32_System_WinRT_Graphics_Capture"] }  # live.rs; Slint brings it in anyway
 
