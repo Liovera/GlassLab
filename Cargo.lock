@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "glass_lab"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "image",
  "miniz_oxide 0.8.9",
@@ -2397,7 +2397,7 @@ dependencies = [
 
 [[package]]
 name = "lab"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "glass_lab",
  "slint",
