@@ -18,7 +18,7 @@ const names = `/*NAMES*/`.split('\n').sort(new Intl.Collator('en', { numeric: tr
 const main = document.querySelector('main'), said = document.querySelector('span');
 for (const dir of new Set(names.map(n => n.split('/')[0]))) {
   main.insertAdjacentHTML('beforeend', `<h2>${dir}</h2><section>` + names.filter(n => n.startsWith(dir + '/')).map(n =>
-    `<button title="${n}"><img loading="lazy" alt="" src="${n}">${n.split('/')[1]}</button>`).join('') + '</section>');
+    `<button title="${n.replaceAll('&', '&amp;')}"><img loading="lazy" alt="" src="${encodeURI(n).replaceAll('#', '%23')}">${n.slice(dir.length + 1)}</button>`).join('') + '</section>');
 }
 main.onclick = async e => {
   const b = e.target.closest('button'); if (!b) return;

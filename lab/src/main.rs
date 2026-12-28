@@ -8,7 +8,7 @@
 //!   --win7      the Windows 7 reference's lake photo at 125 %, the window where its Notepad is: win7.ps1 then diffs
 //!               the caption against ref/win7.png
 //!   --web       the web theme's gallery (web/gallery.html), in the browser
-//!   --shell32 every Windows icon in the library (glass_lab::shell32) with its name, in the browser
+//!   --shell32 every icon in the library (glass_lab::shell32 and glass_lab::icons) with its name, in the browser
 //!   --fit       search glass.rs's parameters against Figma's render, and time the costly parts (fit.rs)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use glass_lab::behind as capture;  // the glass itself lives in the library now
@@ -89,18 +89,23 @@ fn web_gallery() {
     std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
 }
 
-/// Every picture in glass_lab::shell32, unpacked to the temp folder, on a page that copies a clicked one's name
+/// Every picture in glass_lab::shell32 and glass_lab::icons, unpacked to the temp folder, on a page that copies a clicked one's name
 fn shell32_gallery() {
-    use glass_lab::shell32;
+    use glass_lab::{icons, shell32};
     let dir = std::env::temp_dir().join("glasslab-shell32");
-    for n in shell32::names() {
-        let to = dir.join(n);
+    let mut names = Vec::new();
+    let mut unpack = |name: String, file: Vec<u8>| {
+        let to = dir.join(&name);
         std::fs::create_dir_all(to.parent().unwrap()).expect("can't make the icons' folder");
-        std::fs::write(to, shell32::file(n).unwrap()).expect("can't write an icon");
+        std::fs::write(to, file).expect("can't write an icon");
+        names.push(name);
+    };
+    for n in shell32::names() { unpack(n.into(), shell32::file(n).unwrap()); }
+    for (set, pack) in icons::sets() {
+        for n in pack.names() { unpack(format!("{set}/{n}"), pack.file(n).unwrap()); }
     }
     let out = dir.join("index.html");
-    let names = shell32::names().collect::<Vec<_>>().join("\n");
-    std::fs::write(&out, include_str!("../web/shell32.html").replace("/*NAMES*/", &names)).expect("can't write the gallery page");
+    std::fs::write(&out, include_str!("../web/shell32.html").replace("/*NAMES*/", &names.join("\n"))).expect("can't write the gallery page");
     println!("{}", out.display());
     std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
 }

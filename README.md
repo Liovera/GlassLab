@@ -8,6 +8,8 @@ Windows 7 Aero for [Slint](https://slint.dev) apps, and a lab to work on it.
   our own glass after Figma's (`src/frosted.rs`, fitted by the lab), drawn from what's behind the window (`src/behind.rs`; on Windows 11 live, by the GPU: `src/live.rs`).
 - `src/shell32.rs`: Windows' own icons, cursors and pictures (shell32, imageres and 18 other system files), all in the
   library, called by name.
+- `src/icons.rs`: more pictures of the time in sets, called the same way: Windows Vista and 7, Windows Live Messenger,
+  MSN's emoticons, Crystal, Oxygen, Farm-Fresh, flag orbs and more. Whose they are: `docs/icon-credits.md`.
 - `web/` and `src/web.rs`: the same look for a web page in a WebView (`aero.css`, `glass.js`): Windows 7 controls,
   [AeroXP](https://github.com/Sennanon87/AeroXP)'s icons, green Play orb and Basic frame, a startup intro and light ribbons.
 - `lab/`: the test gallery: every widget, state, glass colour and icon in one glass window, and the web theme on a page of
@@ -42,14 +44,19 @@ Windows' own icons, by system file and resource id, drawn for the size asked for
 ui.set_icon(glass_lab::shell32::image("shell32.dll/16.ico", 32).unwrap());  // an `in property <image> icon`
 ```
 
-An app that calls it gets the whole pack, 30 MB, in its exe.
+An app that calls it gets the whole pack, 38 MB, in its exe. The sets in `icons` are packs of their own, so an app gets
+only those it uses:
+
+```rust
+ui.set_icon(glass_lab::icons::MSN.image("original/smile.png", 32).unwrap());
+```
 
 ## The lab
 
 ```powershell
 cargo run -p lab              # the gallery, over the desktop
 cargo run -p lab -- --web     # the web theme's gallery, in the browser; it lists any CSS rule it has no sample for
-cargo run -p lab -- --shell32 # every Windows icon with its name, in the browser; a click copies the name
+cargo run -p lab -- --shell32 # every icon and set with its name, in the browser; a click copies the name
 cargo test --workspace        # fails when a widget or an icon is missing from the gallery
 cargo run -p lab -- --win7    # over the Windows 7 reference's lake at 125 %; then lab/win7.ps1 diffs the caption
 cargo run -p lab -- --compare # over Figma's sample photo; then lab/compare.ps1 diffs the glass
@@ -71,4 +78,7 @@ The icons, the green Play orb and the Basic (non-glass) window frame in `web/aer
 [AeroXP](https://github.com/Sennanon87/AeroXP) by Sennanon87; they were copied once into
 `lab/ref/aeroxp` and are kept as they were then, not updated with AeroXP.
 
-The pictures in `src/shell32.bin` are Microsoft's, from Windows' system files.
+The pictures in `src/shell32.bin` are Microsoft's, from Windows' system files. The sets in `src/icons` have their owners
+and licences in [docs/icon-credits.md](docs/icon-credits.md).
+
+GlassLab is free and makes no money.
