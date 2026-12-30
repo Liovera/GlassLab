@@ -243,6 +243,10 @@ input[type="checkbox"]:not([role="switch"]):checked{background:var(--aero-tick) 
 .progress-fill::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,#fff0,#ffffff70,#fff0);animation:aero-glint 2.6s linear infinite}
 @keyframes aero-glint{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 
+/* Windows' "Turn off all unnecessary animations". In a layer, as !important there beats the !important rules outside it;
+   not quite 0 s, so the page's scripts still get their transitionend */
+@media (prefers-reduced-motion:reduce){@layer still{*,*::before,*::after{transition-duration:.01ms!important}.progress-fill::after{display:none!important}}}
+
 /* ---- scroll bars: WMP's dark ones ---- */
 ::-webkit-scrollbar{width:15px!important;height:15px!important}
 ::-webkit-scrollbar-track{background:linear-gradient(90deg,#02060e,#0b1426 50%,#02060e)!important}

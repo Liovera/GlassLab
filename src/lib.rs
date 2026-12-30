@@ -64,6 +64,15 @@ pub fn round_corners_soon<C: slint::ComponentHandle + 'static>(c: &C) {
     });
 }
 
+/// Whether Windows' animations are on (Ease of Access's "Turn off all unnecessary animations" is off): for the Aero
+/// global's `animations`
+pub fn animations() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION};
+    let mut on = 1i32;  // stays on if Windows can't say
+    unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &mut on as *mut i32 as _, 0); }
+    on != 0
+}
+
 /// Our own caption was pressed: let Windows move the window (with snapping), like a press on a native caption.
 /// Runs after the press is handled. Slint never sees the release once Windows runs the move, so its grab is ended
 /// first, or every later click would go to the caption. Windows' move holds up our event loop: the glass isn't drawn

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- 7.css's gallery: every control web/7.css styles, in the markup it asks for (khang-nd.github.io/7.css explains each).
+     The lab fills in the stylesheet (seven_gallery in lab/src/main.rs). Its class is .win7: nothing outside is styled. -->
+<html lang="en"><head><meta charset="utf-8"><title>GlassLab 7.css gallery</title>
+<style>
+body{margin:0;padding:24px;background:linear-gradient(160deg,#1c6fb5,#7cc4ea 45%,#5da33a)}
+main{max-width:980px;margin:auto;font:9pt "Segoe UI",sans-serif}
+h3{font-weight:400;font-size:11pt;color:#039;margin:18px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.row>.window{flex:1 1 220px}
+main .row>input[type=range]{width:180px}
+</style>
+<style>/*SEVEN_CSS*/</style></head>
+<body><main class="win7">
+<div class="window glass active">
+ <div class="title-bar"><div class="title-bar-text">GlassLab 7.css gallery</div><div class="title-bar-controls"><button aria-label="Minimize"></button><button aria-label="Maximize"></button><button aria-label="Close"></button></div></div>
+ <div class="window-body has-space">
+  <ul role="menubar" class="can-hover">
+   <li role="menuitem" tabindex="0" aria-haspopup="true">File<ul role="menu"><li role="menuitem"><button>Open <span>Ctrl+O</span></button></li><li role="menuitem" class="has-divider"><button>Save <span>Ctrl+S</span></button></li><li role="menuitem"><button>Exit</button></li></ul></li>
+   <li role="menuitem" tabindex="0" aria-haspopup="true">View<ul role="menu"><li role="menuitem" tabindex="0" aria-haspopup="true">Zoom<ul role="menu"><li role="menuitem"><button>Zoom in</button></li><li role="menuitem"><button>Zoom out</button></li></ul></li><li role="menuitem" aria-disabled="true"><button>Disabled</button></li></ul></li>
+   <li role="menuitem" tabindex="0">Help</li>
+  </ul>
+
+  <h3>Buttons and links</h3>
+  <div class="row"><button>Normal</button><button class="default">Default</button><button disabled>Disabled</button><label role="button" tabindex="0"><input type="file">Choose file…</label><a href="#dialog">Open a dialog</a></div>
+
+  <h3>Checkboxes and radio buttons</h3>
+  <div class="row">
+   <div class="group"><div><input type="checkbox" id="c1" checked><label for="c1">Checked</label></div><div><input type="checkbox" id="c2"><label for="c2">Unchecked</label></div><div><input type="checkbox" id="c3" checked disabled><label for="c3">Disabled, checked</label></div></div>
+   <fieldset><legend>Group box</legend><div><input type="radio" name="r" id="r1" checked><label for="r1">First</label></div><div><input type="radio" name="r" id="r2"><label for="r2">Second</label></div><div><input type="radio" name="r" id="r3" disabled><label for="r3">Disabled</label></div></fieldset>
+   <details open><summary>Collapse</summary><p>What it hides.</p></details>
+  </div>
+
+  <h3>Text, search, drop-down list, combo box</h3>
+  <div class="row">
+   <div class="group"><label for="t1">Name:</label><input type="text" id="t1" value="ğüşıöç İ"><input type="text" value="Disabled" aria-label="Disabled" disabled><textarea rows="3" aria-label="Several lines">Several
+lines</textarea></div>
+   <div class="group"><input type="search" placeholder="Search" aria-label="Instant search"><div class="searchbox"><input type="search" placeholder="Search" aria-label="Search"><button aria-label="search"></button></div>
+    <select aria-label="Drop-down list"><option>Drop-down list</option><option>Second</option></select><select aria-label="Disabled list" disabled><option>Disabled</option></select></div>
+   <div class="combobox"><input type="text" role="combobox" aria-label="Combo box" aria-owns="cb" value="Combo box"><button aria-label="Open"></button><ul role="listbox" class="has-scrollbar" id="cb"><li role="option">First</li><li role="option" aria-selected="true">Second</li></ul></div>
+  </div>
+
+  <h3>Sliders, progress bars, spinner</h3>
+  <div class="row"><input type="range" value="60" aria-label="Slider"><input type="range" class="has-box-indicator" value="30" aria-label="Box slider"><input type="range" value="40" aria-label="Disabled slider" disabled><div class="is-vertical"><input type="range" value="50" aria-label="Vertical slider"></div><span class="spinner animate" aria-label="Busy"></span></div>
+  <div class="group"><div role="progressbar" aria-label="Normal"><div style="width:80%"></div></div><div role="progressbar" class="animate" aria-label="Animated"><div style="width:60%"></div></div><div role="progressbar" class="paused" aria-label="Paused"><div style="width:50%"></div></div><div role="progressbar" class="error" aria-label="Error"><div style="width:30%"></div></div><div role="progressbar" class="marquee" aria-label="No known end"></div></div>
+
+  <h3>Tabs</h3>
+  <section class="tabs"><menu role="tablist" aria-label="Tabs"><button role="tab" aria-controls="p1" aria-selected="true">First</button><button role="tab" aria-controls="p2" aria-selected="false">Second</button><button role="tab" aria-controls="p3" aria-selected="false" disabled>Disabled</button></menu>
+   <article role="tabpanel" id="p1">The first tab's page</article><article role="tabpanel" id="p2" hidden>The second tab's page</article></section>
+
+  <h3>List box, tree, table, scroll bar</h3>
+  <div class="row">
+   <ul role="listbox" class="has-hover has-shadow has-scrollbar" style="width:120px"><li role="option">First</li><li role="option" aria-selected="true">Selected</li><li role="option">Third</li></ul>
+   <ul class="tree-view has-container has-collapse-button has-connector" style="width:150px"><li><details open><summary>Computer</summary><ul><li>Local Disk (C:)</li><li>DVD Drive (D:)</li></ul></details></li><li>Network</li></ul>
+   <table class="has-shadow"><thead><tr><th>Name</th><th class="highlighted indicator">Size</th></tr></thead><tbody><tr><td>Dock</td><td>310 KB</td></tr><tr class="highlighted"><td>Toucan</td><td>113 KB</td></tr></tbody></table>
+   <div class="has-scrollbar" tabindex="0" style="width:150px;height:90px;overflow:scroll"><div style="width:260px;height:240px">Scrolls both ways</div></div>
+  </div>
+
+  <h3>Menu and balloons</h3>
+  <div class="row"><ul role="menu"><li role="menuitem"><input type="checkbox" id="m1" checked><label for="m1">Checked</label></li><li role="menuitem" class="has-divider"><input type="radio" name="m" id="m2" checked><label for="m2">Chosen</label></li><li role="menuitem"><button>Command</button></li></ul>
+   <div role="tooltip" style="margin-top:20px">Balloon, below its control</div><div role="tooltip" class="is-top is-left">Balloon, above its control</div></div>
+ </div>
+ <div class="status-bar"><p class="status-bar-field">Status bar</p><p class="status-bar-field">7.css by Khang Nguyen Duy, MIT</p></div>
+</div>
+
+<div class="row" style="margin-top:24px">
+ <div class="window"><div class="title-bar"><div class="title-bar-text">Inactive</div><div class="title-bar-controls"><button aria-label="Help"></button><button aria-label="Close"></button></div></div><div class="window-body has-space">Inactive, no glass</div></div>
+ <div class="window active"><div class="title-bar"><div class="title-bar-text">Active</div><div class="title-bar-controls"><button aria-label="Minimize"></button><button aria-label="Restore"></button><button aria-label="Close"></button></div></div><div class="window-body has-space">Active, no glass</div></div>
+ <div class="window glass active" style="--w7-w-bg:#ff1a9c"><div class="title-bar"><div class="title-bar-text">Pink glass</div><div class="title-bar-controls"><button aria-label="Close"></button></div></div><div class="window-body has-space">--w7-w-bg sets its colour</div></div>
+</div>
+
+<div class="window active is-bright" id="dialog" role="dialog" aria-labelledby="dt"><div class="title-bar"><div class="title-bar-text" id="dt">Dialog</div><div class="title-bar-controls"><button aria-label="Close" onclick="location.hash=''"></button></div></div>
+ <div class="window-body has-space"><h2 class="instruction instruction-primary">Main instruction</h2><p class="instruction">What it means.</p></div><footer style="text-align:right"><button onclick="location.hash=''">Close</button></footer></div>
+</main>
+<script>
+// 7.css has no script: choosing a tab is the page's job
+document.querySelectorAll('[role=tab]').forEach(t => t.onclick = () => {
+  for (const b of t.parentElement.children) {
+    b.setAttribute('aria-selected', b === t);
+    const p = document.getElementById(b.getAttribute('aria-controls'));
+    if (p) p.hidden = b !== t;
+  }
+});
+</script></body></html>

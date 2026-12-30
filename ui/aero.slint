@@ -12,8 +12,52 @@ export global Aero {
     // from Rust through the exported global or in its init.
     in-out property <color> tint: #ff1a9c;  // pink
     // hover and press states fade in quickly and out slowly, like Windows 7's
-    out property <duration> fade-in: 150ms;
-    out property <duration> fade-out: 300ms;
+    out property <duration> fade-in: animations ? 150ms : 0ms;
+    out property <duration> fade-out: animations ? 300ms : 0ms;
+    // Windows' "Turn off all unnecessary animations": set it from glass_lab::animations()
+    in property <bool> animations: true;
+    // The UX guide's spacing (docs/ux-guide.md)
+    out property <length> margin: 11px;     // round a dialog's content
+    out property <length> related: 7px;     // between related controls, and between buttons
+    out property <length> unrelated: 11px;  // between unrelated controls, and paragraphs
+    out property <length> label-gap: 5px;   // between a label and its control
+    out property <length> indent: 18px;     // of what belongs to a checkbox or radio button: flush with its label
+}
+
+// A control's keyboard: a tab stop that passes its keys on. `shows`: draw the focus rectangle; like Windows, only once the
+// keyboard is used, not after a click. No size, so it takes no clicks: the control calls focus() when clicked.
+component Keys inherits FocusScope {
+    out property <bool> shows: self.has-focus && self.by-key;
+    property <bool> by-key;
+    callback key(KeyEvent) -> EventResult;
+    x: 0; y: 0; width: 0; height: 0;
+    focus-gained(reason) => {
+        if (reason == FocusReason.tab-navigation) { self.by-key = true; }
+        if (reason == FocusReason.programmatic) { self.by-key = false; }
+    }
+    key-pressed(e) => { self.by-key = true; return root.key(e); }
+}
+
+// The keys that press a control: Space, and Enter on buttons (elsewhere Enter is the window's default button's)
+component PressKeys inherits Keys {
+    in property <bool> enter: true;
+    callback pressed();
+    key(e) => {
+        if (e.text != Key.Space && !(root.enter && e.text == Key.Return)) { return reject; }
+        if (!e.repeat) { root.pressed(); }
+        accept
+    }
+}
+
+// Windows' dotted focus rectangle: focus.png's checker, a pixel of it along each edge
+component FocusRect inherits Rectangle {
+    for edge in [
+        { x: 0px, y: 0px, width: root.width, height: 1px }, { x: 0px, y: root.height - 1px, width: root.width, height: 1px },
+        { x: 0px, y: 0px, width: 1px, height: root.height }, { x: root.width - 1px, y: 0px, width: 1px, height: root.height },
+    ]: Image {
+        x: edge.x; y: edge.y; width: edge.width; height: edge.height;
+        source: @image-url("focus.png"); horizontal-tiling: repeat; vertical-tiling: repeat; image-rendering: pixelated;
+    }
 }
 
 // Caption button as Windows 7 draws it, in physical pixels like the theme's bitmaps: its 96 dpi set below 125 %,
@@ -347,15 +391,23 @@ component AeroButton inherits Rectangle {
     in property <string> text;
     in property <bool> primary;   // default button: blue outline
     in property <bool> enabled: true;
+    in property <bool> drop;      // a drop-down list's: its text on the left, an arrow on the right
+    in property <bool> held;      // stays pressed: its list is open
     callback clicked();
+    forward-focus: keys;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
     min-width: 75px;
     height: 23px;
     horizontal-stretch: 0;
     border-radius: 3px;
     border-width: 1px;
     property <bool> hot: enabled && touch.has-hover;
-    property <bool> down: enabled && touch.pressed;
-    border-color: !enabled ? #adb2b5 : down ? #2c628b : hot ? #3c7fb1 : primary ? #3399ff : #757575;
+    property <bool> down: enabled && (touch.pressed || held);
+    property <bool> default: primary || (keys.has-focus && !drop);  // the focused button is the default one, as Enter presses it
+    border-color: !enabled ? #adb2b5 : down ? #2c628b : hot ? #3c7fb1 : default ? #3399ff : #757575;
     animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; }
     background: !enabled ? #f4f4f4 : @linear-gradient(180deg, #ebebeb 43.7%, #d2d2d2 48.9%, #e2e2e2 83.5%);
     // hover and pressed, faded in and out
@@ -367,40 +419,50 @@ component AeroButton inherits Rectangle {
                 background: @linear-gradient(180deg, #e5f4fc 0%, #c4e5f6 50%, #98d1ef 50%, #68b3db 100%); }
     // inner highlight: light at rest, cyan on hover
     Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px; border-width: 1px;
-                border-color: !enabled || down ? transparent : hot ? #24cffd : primary ? #bfe3ff : #f5f5f5;
+                border-color: !enabled || down ? transparent : hot ? #24cffd : default ? #bfe3ff : #f5f5f5;
                 animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; } }
     HorizontalLayout {
-        padding-left: 12px; padding-right: 12px;
-        Text { text: root.text; color: enabled ? #000000 : #838383; font-size: Aero.font-size; horizontal-alignment: center; vertical-alignment: center; }
+        padding-left: root.drop ? 6px : 12px; padding-right: root.drop ? 21px : 12px;
+        Text { text: root.text; color: enabled ? #000000 : #838383; font-size: Aero.font-size; horizontal-alignment: root.drop ? left : center;
+               overflow: root.drop ? elide : clip; vertical-alignment: center; }
     }
-    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    if root.drop: Path { x: parent.width - 15px; y: 10px; width: 7px; height: 4px; viewbox-width: 7; viewbox-height: 4;
+                         commands: "M 0 0 H 7 L 3.5 4 Z"; fill: root.enabled ? #000000 : #838383; }
+    if keys.shows: FocusRect { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; }
+    touch := TouchArea { enabled: root.enabled; clicked => { keys.focus(); root.clicked(); } }
+    keys := PressKeys { enabled: root.enabled; enter: !root.drop; pressed => { root.clicked(); } }
 }
 
 // The whole row (box and label) is the click target, like a Windows 7 checkbox
 component AeroCheck inherits TouchArea {
     in property <string> text;
     in-out property <bool> checked;
+    property <bool> hot: self.enabled && self.has-hover;
     callback toggled();
     accessible-role: checkbox;
     accessible-checked: checked;
     accessible-label: text;
-    clicked => { root.checked = !root.checked; root.toggled(); }
+    accessible-enabled: self.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: keys;
+    clicked => { keys.focus(); root.checked = !root.checked; root.toggled(); }
     HorizontalLayout {
-        spacing: 6px;
+        spacing: 5px;
         alignment: start;
         VerticalLayout {
-            alignment: center;
+            alignment: center; padding-top: 2px; padding-bottom: 2px;  // the row is 17 px tall
             Rectangle {
+                opacity: root.enabled ? 1 : 0.5;
                 width: 13px; height: 13px;
                 border-width: 1px;
-                border-color: root.has-hover ? #3c7fb1 : #8e8f8f;
-                animate border-color { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
+                border-color: root.hot ? #3c7fb1 : #8e8f8f;
+                animate border-color { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
                 background: #f4f4f4;
                 Rectangle {
                     x: 2px; y: 2px; width: 9px; height: 9px;
                     background: @linear-gradient(135deg, #cbcfd5 0%, #f6f6f6 100%);
                     Rectangle {
-                        opacity: root.has-hover ? 1 : 0; animate opacity { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
+                        opacity: root.hot ? 1 : 0; animate opacity { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
                         background: @linear-gradient(135deg, #cfeaf9 0%, #f4fbfe 100%);
                     }
                     Rectangle {
@@ -421,40 +483,52 @@ component AeroCheck inherits TouchArea {
                 }
             }
         }
-        if root.text != "": Text { text: root.text; font-size: Aero.font-size; color: Aero.text; vertical-alignment: center; wrap: word-wrap; }
+        if root.text != "": Rectangle {
+            HorizontalLayout { Text { text: root.text; font-size: Aero.font-size; color: root.enabled ? Aero.text : #838383; vertical-alignment: center; wrap: word-wrap; } }
+            if keys.shows: FocusRect { x: -2px; width: parent.width + 4px; }
+        }
     }
+    if keys.shows && root.text == "": FocusRect { }
+    keys := PressKeys { enabled: root.enabled; enter: false; pressed => { root.clicked(); } }
 }
 // Windows 7's radio button, from lab/ref/w7/Radio Button_*.svg at 13 px: a grey ring round a grey dome, blue on
 // hover and darker blue pressed, with the teal dot when checked. The whole row is the click target.
+// shortcut: each one is a tab stop and Space picks it; Windows makes a group one tab stop with the arrow keys inside it.
+// That needs a group component that knows its radio buttons: write it when an app has more than a few.
 component AeroRadio inherits TouchArea {
     in property <string> text;
     in-out property <bool> checked;
+    property <bool> hot: self.enabled && self.has-hover;
     callback toggled();  // it was clicked into checked
     accessible-role: radio-button;
     accessible-checked: checked;
     accessible-label: text;
-    clicked => { if (!root.checked) { root.checked = true; root.toggled(); } }
+    accessible-enabled: self.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: keys;
+    clicked => { keys.focus(); if (!root.checked) { root.checked = true; root.toggled(); } }
     HorizontalLayout {
-        spacing: 6px;
+        spacing: 5px;
         alignment: start;
         VerticalLayout {
-            alignment: center;
+            alignment: center; padding-top: 2px; padding-bottom: 2px;  // the row is 17 px tall
             Rectangle {
+                opacity: root.enabled ? 1 : 0.5;
                 width: 13px; height: 13px; border-radius: 6.5px;
                 border-width: 1px;
-                border-color: root.has-hover || root.pressed ? #6f95ab : #a6a6a6;
-                animate border-color { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
+                border-color: root.hot || root.pressed ? #6f95ab : #a6a6a6;
+                animate border-color { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
                 background: #c4c4c4;
                 Rectangle {
                     x: 1px; y: 1px; width: 11px; height: 11px; border-radius: 5.5px;
                     background: @radial-gradient(circle, #eeeeee 0%, #b6b7bc 100%);
-                    Rectangle { border-radius: parent.border-radius; opacity: root.has-hover && !root.pressed ? 1 : 0;
-                                animate opacity { duration: root.has-hover ? Aero.fade-in : Aero.fade-out; }
+                    Rectangle { border-radius: parent.border-radius; opacity: root.hot && !root.pressed ? 1 : 0;
+                                animate opacity { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
                                 background: @radial-gradient(circle, #e0f4fe 0%, #8bd2ff 100%); }
                     Rectangle { border-radius: parent.border-radius; opacity: root.pressed ? 1 : 0; animate opacity { duration: Aero.fade-in; }
                                 background: @radial-gradient(circle, #c7ecff 13.5%, #4fb5ff 100%); }
                     Rectangle { border-radius: parent.border-radius; border-width: 1px;
-                                border-color: root.has-hover || root.pressed ? #c6e9ff : #eaeaea; }
+                                border-color: root.hot || root.pressed ? #c6e9ff : #eaeaea; }
                 }
                 Rectangle {
                     width: 7px; height: 7px; border-radius: 3.5px;
@@ -464,8 +538,13 @@ component AeroRadio inherits TouchArea {
                 }
             }
         }
-        if root.text != "": Text { text: root.text; font-size: Aero.font-size; color: Aero.text; vertical-alignment: center; wrap: word-wrap; }
+        if root.text != "": Rectangle {
+            HorizontalLayout { Text { text: root.text; font-size: Aero.font-size; color: root.enabled ? Aero.text : #838383; vertical-alignment: center; wrap: word-wrap; } }
+            if keys.shows: FocusRect { x: -2px; width: parent.width + 4px; }
+        }
     }
+    if keys.shows && root.text == "": FocusRect { }
+    keys := PressKeys { enabled: root.enabled; enter: false; pressed => { root.clicked(); } }
 }
 
 // Windows 7's trackbar, from lab/ref/w7/Dial Slider.svg: a thin groove with a dark top edge, the light thumb
@@ -474,15 +553,26 @@ export component TSlider inherits Rectangle {
     in property <float> minimum: 0;
     in property <float> maximum: 100;
     in property <int> ticks: 13;  // marks under the groove, ends included; 0: none
+    in property <float> step: (maximum - minimum) / 100;  // an arrow key's; Page Up and Page Down move ten
     in property <bool> enabled: true;
     in-out property <float> value;
     callback changed(float);
     min-width: 60px;
-    height: 22px;
+    height: 24px;
+    forward-focus: keys;
     accessible-role: slider;
+    accessible-enabled: enabled;
+    accessible-value-step: step;
+    accessible-action-increment => { root.set(root.value + root.step); }
+    accessible-action-decrement => { root.set(root.value - root.step); }
     accessible-value: value;
     accessible-value-minimum: minimum;
     accessible-value-maximum: maximum;
+    function set(v: float) {
+        if (!root.enabled) { return; }
+        root.value = clamp(v, root.minimum, root.maximum);
+        root.changed(root.value);
+    }
     property <float> frac: (clamp(value, minimum, maximum) - minimum) / max(0.0001, maximum - minimum);
     property <bool> hot: enabled && (touch.has-hover || touch.pressed);
     // groove
@@ -503,13 +593,22 @@ export component TSlider inherits Rectangle {
     }
     touch := TouchArea {
         enabled: root.enabled;
-        function set(x: length) {
-            root.value = root.minimum + clamp((x - 4.5px) / max(1px, root.width - 9px), 0, 1) * (root.maximum - root.minimum);
-            root.changed(root.value);
-        }
-        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { self.set(self.mouse-x); } }
-        moved => { if (self.pressed) { self.set(self.mouse-x); } }
+        function drag(x: length) { root.set(root.minimum + (x - 4.5px) / max(1px, root.width - 9px) * (root.maximum - root.minimum)); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { keys.focus(); self.drag(self.mouse-x); } }
+        moved => { if (self.pressed) { self.drag(self.mouse-x); } }
     }
+    if keys.shows: FocusRect { }
+    // as Windows' trackbar: left and up go down, right and down go up
+    keys := Keys { enabled: root.enabled;
+        key(e) => {
+            if (e.text == Key.LeftArrow || e.text == Key.UpArrow) { root.set(root.value - root.step); return accept; }
+            if (e.text == Key.RightArrow || e.text == Key.DownArrow) { root.set(root.value + root.step); return accept; }
+            if (e.text == Key.PageUp) { root.set(root.value - 10 * root.step); return accept; }
+            if (e.text == Key.PageDown) { root.set(root.value + 10 * root.step); return accept; }
+            if (e.text == Key.Home) { root.set(root.minimum); return accept; }
+            if (e.text == Key.End) { root.set(root.maximum); return accept; }
+            reject
+        } }
 }
 
 // Windows 7's round blue back and forward buttons (Explorer's), from lab/ref/w7/Navigation Buttons.svg: a glossy orb
@@ -523,7 +622,8 @@ export component TNav inherits Rectangle {
     accessible-role: button;
     accessible-label: label;
     accessible-enabled: enabled;
-    accessible-action-default => { root.clicked(); }
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: keys;
     property <bool> hot: enabled && touch.has-hover;
     border-radius: 12.5px;
     clip: true;
@@ -548,7 +648,9 @@ export component TNav inherits Rectangle {
         fill: transparent;
     }
     Rectangle { border-radius: parent.border-radius; visible: !root.enabled; background: #d4d4d4c8; }
-    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    if keys.shows: Rectangle { x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px; border-radius: 11px; border-width: 1px; border-color: #ffffff; }
+    touch := TouchArea { enabled: root.enabled; clicked => { keys.focus(); root.clicked(); } }
+    keys := PressKeys { enabled: root.enabled; pressed => { root.clicked(); } }
 }
 
 export component TButton inherits VerticalLayout {
@@ -558,7 +660,335 @@ export component TButton inherits VerticalLayout {
     in property <bool> primary;
     in property <bool> enabled: true;
     callback clicked();
-    AeroButton { text: root.text; primary: root.primary; enabled: root.enabled; clicked => { root.clicked(); } }
+    forward-focus: button;
+    button := AeroButton { text: root.text; primary: root.primary; enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+// A choice that takes the user to the next step: always two or more of them, under a main instruction, with a Cancel button
+// beside. A green arrow or the app's icon, the label, and what it means below if needed. 41 px tall, 58 with that line.
+// It has no `enabled`: the UX guide wants one that doesn't apply left out.
+export component TCommandLink inherits Rectangle {
+    in property <string> text;
+    in property <string> description;
+    in property <image> icon;     // 16 or 32 px; none: the arrow
+    in property <bool> primary;   // the default one: a pale blue outline
+    callback clicked();
+    forward-focus: keys;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-description: description;
+    accessible-action-default => { root.clicked(); }
+    property <bool> hot: touch.has-hover;
+    property <brush> ink: hot && !touch.pressed ? #074ae5 : #151c55;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: hot ? #c6c6c6 : primary || keys.has-focus ? #aeeef9 : transparent;
+    animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; }
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px;
+                opacity: root.hot ? 1 : 0; animate opacity { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
+                background: touch.pressed ? #f1f1f1 : @linear-gradient(180deg, #ffffff 0%, #f3f3f3 100%); }
+    HorizontalLayout {
+        padding: 10px; padding-top: 9px; padding-bottom: 9px; spacing: 7px;
+        VerticalLayout {
+            alignment: start; padding-top: 3px;
+            if root.icon.width > 0: Image { source: root.icon; width: self.source.width * 1px; height: self.source.height * 1px; }
+            if root.icon.width == 0: Path {
+                width: 16px; height: 16px; viewbox-width: 16; viewbox-height: 16;
+                commands: "M 2.5 8 H 12.5 M 8.5 3.5 L 13 8 L 8.5 12.5";
+                fill: transparent; stroke: @linear-gradient(180deg, #0b8a1b 0%, #06b025 50%, #22d840 100%); stroke-width: 3px;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text { min-height: 23px; text: root.text; font-size: 16px; color: root.ink; wrap: word-wrap; vertical-alignment: center; }
+            if root.description != "": Text { min-height: 17px; text: root.description; font-size: Aero.font-size; color: root.ink; wrap: word-wrap; vertical-alignment: center; }
+        }
+    }
+    if keys.shows: FocusRect { x: 3px; y: 3px; width: parent.width - 6px; height: parent.height - 6px; }
+    touch := TouchArea { clicked => { keys.focus(); root.clicked(); } }
+    keys := PressKeys { pressed => { root.clicked(); } }
+}
+
+// Windows 7's text box, one line. Tabbing into it selects its text; Enter fires accepted().
+// shortcut: no right-click menu (Ctrl+X, C, V and Z work) and no multi-line one: add them when an app needs them.
+export component TTextBox inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> prompt;  // grey, while it's empty and unused: what goes in, not a replacement for a label
+    in property <string> label;   // for screen readers: the text of the label beside it
+    in property <bool> enabled: true;
+    in property <bool> read-only <=> input.read-only;
+    in property <InputType> input-type <=> input.input-type;  // number, decimal, password
+    in property <TextHorizontalAlignment> horizontal-alignment <=> input.horizontal-alignment;  // right for columns of numbers
+    callback edited();
+    callback accepted();
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-label: label;
+    accessible-enabled: enabled;
+    accessible-read-only: read-only;
+    accessible-placeholder-text: prompt;
+    // never a password's own characters
+    accessible-value: input-type == InputType.password ? "" : text;
+    accessible-action-set-value(v) => { if (root.enabled && !root.read-only) { root.text = v; root.edited(); } }
+    min-width: 40px;
+    preferred-width: 150px;
+    height: 23px;
+    border-radius: 1px;
+    border-width: 1px;
+    border-color: !enabled ? #afafaf : input.has-focus ? @linear-gradient(180deg, #3d7bad 0%, #a4c9e3 6%, #a4c9e3 94%, #b7d9ed 100%)
+        : touch.has-hover ? @linear-gradient(180deg, #5794bf 0%, #b7d5ea 6%, #b7d5ea 94%, #c7e2f1 100%)
+        : @linear-gradient(180deg, #abadb3 0%, #e2e3ea 6%, #e2e3ea 94%, #e3e9ef 100%);
+    background: enabled && !read-only ? #ffffff : #f4f4f4;
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.text;
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { input.focus(); } }  // a press on the edge, beside the input
+        view := Rectangle {
+            x: 4px; y: 1px; width: parent.width - 8px; height: parent.height - 2px;
+            clip: true;
+            if root.text == "" && !input.has-focus: Text {
+                width: 100%; height: 100%; text: root.prompt; font-size: Aero.font-size; font-italic: true; color: #6d6d6d;
+                vertical-alignment: center; horizontal-alignment: root.horizontal-alignment; overflow: elide; accessible-role: none;
+            }
+            input := TextInput {
+                property <length> scroll;  // keeps the cursor in sight in a text wider than the box
+                x: min(0px, max(parent.width - self.width, self.scroll));
+                width: max(parent.width, self.preferred-width + self.text-cursor-width);
+                height: 100%;
+                enabled: root.enabled;
+                font-size: Aero.font-size;
+                color: root.enabled ? #000000 : #838383;
+                selection-background-color: #3399ff; selection-foreground-color: #ffffff;
+                vertical-alignment: center;
+                accessible-role: none;  // the box is it
+                cursor-position-changed(p) => {
+                    if (p.x + self.x < 0) { self.scroll = -p.x; }
+                    else if (p.x + self.x > view.width - self.text-cursor-width) { self.scroll = view.width - self.text-cursor-width - p.x; }
+                }
+                edited => { root.edited(); }
+                accepted => { root.accepted(); }
+            }
+        }
+    }
+}
+
+// A scroll bar's thumb, or an arrow button, which shows only when hovered or pressed
+component ScrollFace inherits Rectangle {
+    in property <bool> horizontal;
+    in property <bool> rests;  // the thumb: there at rest too
+    in property <bool> hot;
+    in property <bool> down;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: down ? #6d91ab : hot ? #3c7fb1 : rests ? #8e8f8f : #8e8f8f00;
+    animate border-color { duration: hot ? Aero.fade-in : Aero.fade-out; }
+    background: !rests ? transparent : horizontal ? @linear-gradient(180deg, #f2f2f2 45%, #ebebeb 45%, #cfcfcf 100%) : @linear-gradient(90deg, #f2f2f2 45%, #ebebeb 45%, #cfcfcf 100%);
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px;
+                opacity: root.hot ? 1 : 0; animate opacity { duration: root.hot ? Aero.fade-in : Aero.fade-out; }
+                background: root.horizontal ? @linear-gradient(180deg, #eaf6fd 45%, #bee6fd 45%) : @linear-gradient(90deg, #eaf6fd 45%, #bee6fd 45%); }
+    Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px;
+                opacity: root.down ? 1 : 0; animate opacity { duration: Aero.fade-in; }
+                background: root.horizontal ? @linear-gradient(180deg, #c4e5f6 45%, #98d1ef 45%) : @linear-gradient(90deg, #c4e5f6 45%, #98d1ef 45%); }
+    if root.rests || root.hot || root.down: Rectangle { x: 1px; y: 1px; width: parent.width - 2px; height: parent.height - 2px; border-radius: 2px; border-width: 1px; border-color: #ffffffcc; }
+}
+
+// Windows 7's scroll bar, its look and grips (grip.png, grip-h.png) from 7.css (web/7.css): 16 px wide, or 17 tall when
+// horizontal. Drag the thumb; the arrows go a line and the track a page, again and again while held. TScrollView has them
+// built in; alone, bind `offset` to a Flickable's content-y or content-x. With nothing to scroll it's greyed.
+export component TScrollBar inherits Rectangle {
+    in property <bool> horizontal;
+    in property <length> content;     // the length of what scrolls
+    in property <length> page;        // how much of it is in sight
+    in property <length> line: 17px;  // an arrow's step
+    in-out property <length> offset;  // 0 at the start, then negative, as Flickable's
+    property <length> button: horizontal ? 16px : 17px;
+    property <length> track: max(0px, (horizontal ? root.width : root.height) - 2 * button);
+    property <length> reach: max(0px, content - page);
+    property <length> thumb: min(track, max(17px, track * (page / max(1px, content))));
+    property <length> thumb-at: button + (track - thumb) * clamp(-offset / max(1px, reach), 0, 1);
+    property <length> mouse: horizontal ? touch.mouse-x : touch.mouse-y;
+    property <int> held;              // the part pressed (part-at's), 0: none
+    property <int> over: touch.has-hover ? part-at(mouse) : 0;
+    property <length> grab;           // where on the thumb it was pressed
+    property <bool> repeats;          // held long enough for the first repeat
+    // 1 and 2 the arrows, 3 and 4 the track before and after the thumb, 5 the thumb
+    pure function part-at(p: length) -> int {
+        return reach <= 0px ? 0 : p < button ? 1 : p >= button + track ? 2 : p < thumb-at ? 3 : p >= thumb-at + thumb ? 4 : 5;
+    }
+    function set(to: length) {
+        root.offset = clamp(round(to / 1phx) * 1phx, -root.reach, 0px);
+    }
+    // only while the mouse is still on the part: a page stops once the thumb has come to it
+    function step() {
+        if (root.part-at(root.mouse) != root.held) { return; }
+        if (root.held == 1) { root.set(root.offset + root.line); }
+        if (root.held == 2) { root.set(root.offset - root.line); }
+        if (root.held == 3) { root.set(root.offset + root.page); }
+        if (root.held == 4) { root.set(root.offset - root.page); }
+    }
+    // in a layout; elsewhere give it both its sizes
+    min-width: horizontal ? 60px : 16px; max-width: horizontal ? 100000px : 16px;
+    min-height: horizontal ? 17px : 60px; max-height: horizontal ? 17px : 100000px;
+    background: horizontal ? @linear-gradient(180deg, #e5e5e5 0%, #f0f0f0 20%) : @linear-gradient(90deg, #e5e5e5 0%, #f0f0f0 20%);
+    Timer { interval: root.repeats ? 50ms : 400ms; running: root.held > 0 && root.held < 5; triggered => { root.repeats = true; root.step(); } }
+    for end in [1, 2]: ScrollFace {
+        property <length> at: end == 1 ? 0px : root.button + root.track;
+        x: root.horizontal ? self.at : 0px; y: root.horizontal ? 0px : self.at;
+        width: root.horizontal ? root.button : root.width; height: root.horizontal ? root.height : root.button;
+        horizontal: root.horizontal;
+        hot: root.over == end && (root.held == 0 || root.held == end);
+        down: root.held == end;
+        Path {
+            opacity: root.reach > 0px ? 1 : 0.4;
+            width: 16px; height: 17px; viewbox-width: 16; viewbox-height: 17;
+            commands: root.horizontal ? (end == 1 ? "M 9.5 5 V 12 L 6 8.5 Z" : "M 6.5 5 V 12 L 10 8.5 Z") : (end == 1 ? "M 4 10 H 11 L 7.5 6 Z" : "M 4 6 H 11 L 7.5 10 Z");
+            fill: @linear-gradient(90deg, #333333 0%, #aaaaaa 100%);
+        }
+    }
+    if root.reach > 0px: ScrollFace {
+        x: root.horizontal ? root.thumb-at : 0px; y: root.horizontal ? 0px : root.thumb-at;
+        width: root.horizontal ? root.thumb : root.width; height: root.horizontal ? root.height : root.thumb;
+        horizontal: root.horizontal; rests: true;
+        hot: root.over == 5 && (root.held == 0 || root.held == 5);
+        down: root.held == 5;
+        Image { source: root.horizontal ? @image-url("grip-h.png") : @image-url("grip.png"); }
+    }
+    touch := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.grab = root.mouse - root.thumb-at;
+                root.repeats = false;
+                root.held = root.part-at(root.mouse);
+                root.step();
+            } else if (e.kind == PointerEventKind.cancel || (e.kind == PointerEventKind.up && e.button == PointerEventButton.left)) { root.held = 0; }
+        }
+        moved => { if (root.held == 5) { root.set(-root.reach * ((root.mouse - root.grab - root.button) / max(1px, root.track - root.thumb))); } }
+        scroll-event(e) => { root.set(root.offset + e.delta-y); accept }
+    }
+}
+
+// What doesn't fit, with Windows 7's scroll bars: the vertical one is always there, greyed when all fits, as in Windows' lists; the
+// horizontal one comes when needed. The content goes in as children; give their size in content-width and content-height.
+export component TScrollView inherits Rectangle {
+    in-out property <length> content-width <=> flick.content-width;
+    in-out property <length> content-height <=> flick.content-height;
+    in-out property <length> content-x <=> flick.content-x;
+    in-out property <length> content-y <=> flick.content-y;
+    out property <length> visible-width: root.width - 16px;
+    out property <length> visible-height: root.height - (wide ? 17px : 0px);
+    property <bool> wide: root.content-width > root.visible-width;
+    background: #f0f0f0;  // the corner between the bars
+    flick := Flickable {
+        x: 0; y: 0; width: root.visible-width; height: root.visible-height;
+        interactive: false;  // the wheel and the bars scroll it, not dragging its content
+        content-width: self.width; content-height: self.height;
+        Rectangle { width: max(flick.width, flick.content-width); height: max(flick.height, flick.content-height); background: #ffffff; }
+        @children
+    }
+    TScrollBar { x: root.visible-width; y: 0; width: 16px; height: root.visible-height; content: root.content-height; page: root.visible-height; offset <=> flick.content-y; }
+    TScrollBar { visible: root.wide; x: 0; y: root.visible-height; width: root.visible-width; height: 17px; horizontal: true; content: root.content-width; page: root.visible-width; offset <=> flick.content-x; }
+}
+
+// Windows 7's drop-down list: a button showing the choice, its list below. A click, Space, F4 or Alt+Down opens it; the arrow keys,
+// Home and End choose, at once while it's closed; in the open list Enter takes the choice and Esc leaves it as it was.
+// shortcut: typing a letter doesn't jump to the item that starts with it: Slint has no loop to look for one.
+export component TDropDown inherits FocusScope {
+    in property <[string]> model;
+    in-out property <int> current-index;  // -1: blank, when what it shows is mixed
+    out property <string> value: current-index >= 0 && current-index < model.length ? model[current-index] : "";
+    in property <string> label;           // for screen readers: the text of the label beside it
+    in property <int> max-items: 30;      // taller lists scroll; set fewer where the window is too short for them
+    callback selected(int);               // the user chose another one
+    focus-on-click: false; focus-on-tab-navigation: false;  // the button inside takes the focus
+    forward-focus: button;
+    property <bool> open;
+    property <int> lit;                   // the open list's highlighted item
+    property <length> item-height: 17px;
+    function choose(i: int) {
+        let to = clamp(i, 0, root.model.length - 1);
+        if (root.model.length > 0 && to != root.current-index) { root.current-index = to; root.selected(to); }
+    }
+    function light(i: int) {
+        root.lit = clamp(i, 0, root.model.length - 1);
+    }
+    function show() {
+        if (root.model.length == 0) { return; }
+        root.light(root.current-index);
+        popup.show();
+    }
+    min-width: 60px;
+    preferred-width: 150px;
+    height: 23px;
+    key-pressed(e) => {
+        if (e.text == Key.F4 || (e.modifiers.alt && (e.text == Key.DownArrow || e.text == Key.UpArrow))) { root.show(); return accept; }
+        if (e.text == Key.UpArrow || e.text == Key.LeftArrow) { root.choose(root.current-index - 1); return accept; }
+        if (e.text == Key.DownArrow || e.text == Key.RightArrow) { root.choose(root.current-index + 1); return accept; }
+        if (e.text == Key.Home) { root.choose(0); return accept; }
+        if (e.text == Key.End) { root.choose(root.model.length - 1); return accept; }
+        reject
+    }
+    button := AeroButton {
+        width: 100%;
+        drop: true; held: root.open; text: root.value; enabled: root.enabled;
+        accessible-role: combobox;
+        accessible-label: root.label;
+        accessible-value: root.value;
+        accessible-expandable: true;
+        accessible-expanded: root.open;
+        accessible-action-expand => { if (root.enabled) { root.show(); } }
+        clicked => { root.show(); }
+    }
+    popup := PopupWindow {
+        y: root.height;
+        width: root.width;
+        height: min(root.model.length, root.max-items) * root.item-height + 2px;
+        close-policy: close-on-click-outside;
+        forward-focus: list;
+        list := FocusScope {
+            focus-changed-event => { root.open = self.has-focus; }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { popup.close(); }
+                else if (e.text == Key.Return || e.text == Key.F4 || e.text == Key.Tab || (e.modifiers.alt && (e.text == Key.DownArrow || e.text == Key.UpArrow))) { root.choose(root.lit); popup.close(); }
+                else if (e.text == Key.UpArrow || e.text == Key.LeftArrow) { root.light(root.lit - 1); }
+                else if (e.text == Key.DownArrow || e.text == Key.RightArrow) { root.light(root.lit + 1); }
+                else if (e.text == Key.PageUp) { root.light(root.lit - root.max-items); }
+                else if (e.text == Key.PageDown) { root.light(root.lit + root.max-items); }
+                else if (e.text == Key.Home) { root.light(0); }
+                else if (e.text == Key.End) { root.light(root.model.length - 1); }
+                accept
+            }
+            Rectangle {
+                background: #ffffff; border-width: 1px; border-color: #abadb3;
+                flick := Flickable {
+                    x: 1px; y: 1px; width: parent.width - 2px - (root.model.length > root.max-items ? 16px : 0px); height: parent.height - 2px;
+                    content-height: root.model.length * root.item-height;
+                    // the highlighted item stays in sight
+                    function reveal() {
+                        self.content-y = clamp(self.content-y, -root.lit * root.item-height, min(0px, self.height - (root.lit + 1) * root.item-height));
+                    }
+                    property <int> lit: root.lit;
+                    changed lit => { self.reveal(); }
+                    init => { self.reveal(); }
+                    for item[i] in root.model: Rectangle {
+                        y: i * root.item-height; height: root.item-height;
+                        background: i == root.lit ? #3399ff : transparent;
+                        accessible-role: list-item;
+                        accessible-label: item;
+                        accessible-item-selected: i == root.lit;
+                        Text { x: 3px; width: parent.width - 6px; height: 100%; text: item; font-size: Aero.font-size; overflow: elide; vertical-alignment: center;
+                               color: i == root.lit ? #ffffff : #000000; accessible-role: none; }
+                        TouchArea {
+                            moved => { root.lit = i; }
+                            changed has-hover => { if (self.has-hover) { root.lit = i; } }
+                            clicked => { root.choose(i); popup.close(); }
+                        }
+                    }
+                }
+                TScrollBar { visible: root.model.length > root.max-items; x: parent.width - 17px; y: 1px; width: 16px; height: parent.height - 2px; line: root.item-height;
+                    content: flick.content-height; page: flick.height; offset <=> flick.content-y; }
+            }
+        }
+    }
 }
 
 export { AeroCheck as TCheck, AeroRadio as TRadio }
@@ -569,32 +999,52 @@ export component TToggle inherits VerticalLayout {
     in property <string> label;
     in property <string> caption;
     in-out property <bool> checked;
+    in property <bool> enabled: true;
     callback toggled();
     padding-top: 4px; padding-bottom: 4px; spacing: 1px;
-    AeroCheck { text: root.label; checked <=> root.checked; toggled => { root.toggled(); } }
-    HorizontalLayout { padding-left: 19px; Text { text: root.caption; font-size: Aero.font-size; color: Aero.text2; wrap: word-wrap; } }
+    forward-focus: check;
+    check := AeroCheck { text: root.label; enabled: root.enabled; checked <=> root.checked; toggled => { root.toggled(); } }
+    HorizontalLayout { padding-left: Aero.indent; Text { text: root.caption; font-size: Aero.font-size; color: root.enabled ? Aero.text2 : #838383; wrap: word-wrap; } }
 }
 
 // Windows 7's progress bar: a grey glossy trough, the glossy green fill, and the light that sweeps along the fill
 // (a pass every 2.6 s, like the theme's). 15 px tall unless the window sets it.
 export component TProgress inherits Rectangle {
     in property <float> progress;  // 0..1
+    in property <bool> paused;     // yellow: paused, or slowed by something the user can fix
+    in property <bool> error;      // red: stopped until the user fixes something; not for a final failure
+    in property <bool> indeterminate;  // how much there is to do isn't known: a glow passes along the empty trough
+    property <bool> stopped: paused || error;
+    accessible-role: progress-indicator;
+    accessible-value: indeterminate ? "" : progress;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 1;
     property <float> glint;
     // 30 steps a second, and none while empty: animation-tick() redrew the whole window at every screen refresh
-    Timer { interval: 33ms; running: root.progress > 0; triggered => { root.glint = mod(root.glint + 33 / 2600, 1); } }
+    Timer { interval: 33ms; running: !root.stopped && (root.indeterminate || (root.progress > 0 && Aero.animations)); triggered => { root.glint = mod(root.glint + 33 / 2600, 1); } }
     height: 15px;
     border-radius: 3px;
     border-width: 1px;
     border-color: #b2b2b2;
     background: @linear-gradient(180deg, #f3f3f3 0%, #e5e5e5 50%, #d9d9d9 51%, #ececec 100%);
     clip: true;
-    Rectangle {
+    if root.indeterminate: Rectangle {
+        y: 1px; height: parent.height - 2px; width: 40%;
+        x: -self.width + (parent.width + self.width) * root.glint;
+        background: root.error ? @linear-gradient(90deg, #da262600 0%, #da2626 50%, #da262600 100%)
+            : root.paused ? @linear-gradient(90deg, #dacb2600 0%, #dacb26 50%, #dacb2600 100%)
+            : @linear-gradient(90deg, #06b02500 0%, #06b025 50%, #06b02500 100%);
+        Rectangle { y: 0; height: 50%; background: @linear-gradient(90deg, #ffffff00 0%, #ffffff80 50%, #ffffff00 100%); }
+    }
+    if !root.indeterminate: Rectangle {
         x: 1px; y: 1px; height: parent.height - 2px;
         width: (parent.width - 2px) * clamp(root.progress, 0, 1);
         border-radius: 2px;
         clip: true;
-        background: @linear-gradient(180deg, #a9eea6 0%, #5ed657 45%, #16b520 50%, #06b025 80%, #2bc533 100%);
-        Rectangle {
+        background: root.error ? @linear-gradient(180deg, #f3b0b0 0%, #e76a6a 45%, #d01818 50%, #da2626 80%, #e04848 100%)
+            : root.paused ? @linear-gradient(180deg, #f6f1b0 0%, #ebe16a 45%, #d0c018 50%, #dacb26 80%, #e0d448 100%)
+            : @linear-gradient(180deg, #a9eea6 0%, #5ed657 45%, #16b520 50%, #06b025 80%, #2bc533 100%);
+        if !root.stopped && Aero.animations: Rectangle {
             width: 40%;
             x: -self.width + (parent.width + self.width) * root.glint;
             background: @linear-gradient(90deg, #ffffff00 0%, #ffffff90 50%, #ffffff00 100%);

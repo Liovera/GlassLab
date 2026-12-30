@@ -9,5 +9,8 @@ glass_lab = { path = ".." }
 slint = { version = "1.19", features = ["raw-window-handle-06"] }
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Storage_Xps", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"] }
 
+[dev-dependencies]
+i-slint-backend-testing = "=1.19.1"  # Slint's own, at Slint's exact version: keys without a real window
+
 [build-dependencies]
 slint-build = "1.19"

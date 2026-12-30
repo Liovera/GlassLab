@@ -1,7 +1,7 @@
 // The lab's window: a gallery of everything ui/aero.slint exports, in every state, on the live glass; plus the photo
 // backdrops of --compare and --win7. A test in main.rs fails when an export or an AeroXP icon is missing here.
-import { Aero, AeroFrame, AeroWindow, CaptionButtons, Glass, GlassText, TButton, TCheck, TNav, TProgress, TRadio, TSlider, TToggle } from "../../ui/aero.slint";
-import { ScrollView } from "std-widgets.slint";
+import { Aero, AeroFrame, AeroWindow, CaptionButtons, Glass, GlassText, TButton, TCheck, TCommandLink, TDropDown, TNav, TProgress, TRadio, TScrollBar, TScrollView, TSlider, TTextBox, TToggle } from "../../ui/aero.slint";
+export { Aero }  // Rust sets its `animations`
 
 component Section inherits VerticalLayout {
     in property <string> title;
@@ -10,7 +10,7 @@ component Section inherits VerticalLayout {
     @children
 }
 
-component Row inherits HorizontalLayout { spacing: 12px; alignment: start; }
+component Row inherits HorizontalLayout { spacing: Aero.unrelated; alignment: start; }
 
 component Note inherits Text { color: Aero.text2; font-size: Aero.font-size; vertical-alignment: center; }
 
@@ -20,7 +20,7 @@ component LakeGlass inherits Glass {
     backdrop-width: 1516px; backdrop-height: 1008px; backdrop-y: -300px;
 }
 
-component Gallery inherits ScrollView {
+component Gallery inherits TScrollView {
     callback web-gallery();
     callback glass-only();
     in-out property <string> last: "nothing yet";  // the last callback a widget fired
@@ -85,14 +85,49 @@ component Gallery inherits ScrollView {
                 c1 := TCheck { text: "Checked"; checked: true; toggled => { root.last = "Checkbox 1 " + (self.checked ? "on" : "off"); } }
                 c2 := TCheck { text: "Unchecked"; toggled => { root.last = "Checkbox 2 " + (self.checked ? "on" : "off"); } }
                 TCheck { toggled => { root.last = "Checkbox without a label"; } }
+                TCheck { text: "Disabled"; enabled: false; toggled => { root.last = "BUG: disabled checkbox"; } }
+                TCheck { text: "Disabled, checked"; checked: true; enabled: false; toggled => { root.last = "BUG: disabled checkbox"; } }
             }
             Row {
                 r1 := TRadio { text: "First"; checked: true; toggled => { r2.checked = false; r3.checked = false; root.last = "Radio 1"; } }
                 r2 := TRadio { text: "Second"; toggled => { r1.checked = false; r3.checked = false; root.last = "Radio 2"; } }
                 r3 := TRadio { text: "Third"; toggled => { r1.checked = false; r2.checked = false; root.last = "Radio 3"; } }
+                TRadio { text: "Disabled"; enabled: false; toggled => { root.last = "BUG: disabled radio button"; } }
+                TRadio { text: "Disabled, checked"; checked: true; enabled: false; toggled => { root.last = "BUG: disabled radio button"; } }
             }
             TToggle { label: "A setting"; checked: true; caption: "Its caption sits below the label and wraps when the window is too narrow to hold all of it on one line.";
                       toggled => { root.last = "Setting " + (self.checked ? "on" : "off"); } }
+            TToggle { label: "A disabled setting"; enabled: false; caption: "Its caption is greyed with it."; toggled => { root.last = "BUG: disabled setting"; } }
+        }
+
+        Section { title: "Text boxes and drop-down lists";
+            Row {
+                Note { text: "Name:"; }
+                TTextBox { label: "Name:"; text: "ğüşıöç İ"; edited => { root.last = "Typed " + self.text; } accepted => { root.last = "Enter in the text box"; } }
+                TTextBox { label: "Search"; prompt: "Search"; }
+                TTextBox { label: "Password:"; text: "secret"; input-type: password; }
+                TTextBox { label: "Number:"; text: "1234"; input-type: number; horizontal-alignment: right; width: 60px; }
+            }
+            Row {
+                TTextBox { label: "Read-only"; text: "Read-only"; read-only: true; }
+                TTextBox { label: "Disabled"; text: "Disabled"; enabled: false; edited => { root.last = "BUG: disabled text box"; } }
+            }
+            Row {
+                Note { text: "Theme:"; }
+                TDropDown { label: "Theme:"; model: ["My Current Theme", "Windows Vista", "Windows Classic", "Browse…"]; current-index: 1; selected(i) => { root.last = "Theme " + self.value; } }
+                TDropDown { label: "Hour:"; width: 70px; max-items: 8; current-index: 12; selected(i) => { root.last = "Hour " + self.value; }
+                    model: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"]; }
+                TDropDown { label: "Mixed"; model: ["One", "Two"]; current-index: -1; }
+                TDropDown { label: "Disabled"; model: ["Disabled"]; enabled: false; selected(i) => { root.last = "BUG: disabled list"; } }
+            }
+        }
+
+        Section { title: "Command links";
+            VerticalLayout {
+                TCommandLink { text: "Send a report to Microsoft"; primary: true; clicked => { root.last = "Command link 1"; } }
+                TCommandLink { text: "Reset the network adapter"; description: "Resetting the adapter can sometimes resolve an intermittent problem"; icon: @image-url("../ref/aeroxp/shield.png");
+                               clicked => { root.last = "Command link 2"; } }
+            }
         }
 
         Section { title: "Sliders";
@@ -105,11 +140,28 @@ component Gallery inherits ScrollView {
             Row { TSlider { width: 60px; value: 50; ticks: 3; } Note { text: "As narrow as it gets"; } }
         }
 
+        Section { title: "Scroll bars";
+            Row {
+                Rectangle { width: 202px; height: 122px; border-width: 1px; border-color: #828790;
+                    TScrollView { x: 1px; y: 1px; width: 200px; height: 120px; content-width: 400px; content-height: 500px;
+                        for i in 25: Text { x: 6px; y: i * 20px; text: "Line " + (i + 1) + ", wider than the view, so it scrolls sideways too"; font-size: Aero.font-size; color: Aero.text; } } }
+                Rectangle { width: 122px; height: 122px; border-width: 1px; border-color: #828790;
+                    TScrollView { x: 1px; y: 1px; width: 120px; height: 120px; Note { x: 6px; y: 6px; text: "All of it fits"; } } }
+                VerticalLayout { alignment: center; spacing: Aero.related;
+                    TScrollBar { width: 200px; horizontal: true; content: 1000px; page: 200px; changed offset => { root.last = "Scroll bar " + round(-self.offset / 1px); } }
+                    Note { text: "A bar alone"; } }
+            }
+        }
+
         Section { title: "Progress bars";
             TProgress { progress: drive.value / 100; }
             TProgress { progress: 0; }
             TProgress { progress: 1; }
             TProgress { progress: 0.45; height: 24px; }
+            Note { text: "Paused, stopped by an error, and with no known end"; }
+            TProgress { progress: 0.6; paused: true; }
+            TProgress { progress: 0.6; error: true; }
+            TProgress { indeterminate: true; }
         }
 
         Section { title: "Window frames and caption buttons";

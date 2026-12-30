@@ -8,6 +8,7 @@
 //!   --win7      the Windows 7 reference's lake photo at 125 %, the window where its Notepad is: win7.ps1 then diffs
 //!               the caption against ref/win7.png
 //!   --web       the web theme's gallery (web/gallery.html), in the browser
+//!   --7css      7.css's gallery (web/7css.html), in the browser
 //!   --shell32 every icon in the library (glass_lab::shell32 and glass_lab::icons) with its name, in the browser
 //!   --fit       search glass.rs's parameters against Figma's render, and time the costly parts (fit.rs)
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -89,6 +90,14 @@ fn web_gallery() {
     std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
 }
 
+/// 7.css's gallery: web/7css.html with the library's copy of it, opened in the browser
+fn seven_gallery() {
+    let out = std::env::temp_dir().join("glasslab-7css-gallery.html");
+    std::fs::write(&out, include_str!("../web/7css.html").replace("/*SEVEN_CSS*/", glass_lab::web::SEVEN_CSS)).expect("can't write the gallery page");
+    println!("{}", out.display());
+    std::process::Command::new("explorer").arg(&out).spawn().expect("can't open the browser");
+}
+
 /// Every picture in glass_lab::shell32 and glass_lab::icons, unpacked to the temp folder, on a page that copies a clicked one's name
 fn shell32_gallery() {
     use glass_lab::{icons, shell32};
@@ -114,12 +123,14 @@ fn main() {
     let arg = |f: &str| std::env::args().any(|a| a == f);
     if arg("--fit") { return fit::run(); }
     if arg("--web") { return web_gallery(); }
+    if arg("--7css") { return seven_gallery(); }
     if arg("--shell32") { return shell32_gallery(); }
     let (compare, win7) = (arg("--compare"), arg("--win7"));
     if compare { std::env::set_var("SLINT_SCALE_FACTOR", "1"); }  // Figma's pixels are screen pixels
     if win7 { std::env::set_var("SLINT_SCALE_FACTOR", "1.25"); }  // the Windows 7 reference was taken at 125 %
     let bg = Backdrop::new().unwrap();
     let ui = LabWindow::new().unwrap();
+    ui.global::<Aero>().set_animations(glass_lab::animations());
     let photo = if compare { Some(fit::photo()) } else if win7 { Some(fit::lake()) } else { None };
     let still = photo.is_some();  // behind is a photo: nothing to watch
     let src = Rc::new(RefCell::new(Source { photo, ..Default::default() }));
@@ -182,6 +193,167 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    slint::slint! {
+        #[edition = "1.19"]
+        import { TButton, TCheck, TRadio, TSlider, TNav, TTextBox, TDropDown, TCommandLink } from "../../ui/aero.slint";
+        export component KeysWindow inherits Window {
+            in-out property <int> buttons;
+            in-out property <int> back;
+            out property <bool> check <=> c.checked;
+            out property <bool> radio <=> r.checked;
+            out property <float> value <=> s.value;
+            out property <string> text <=> t.text;
+            in-out property <int> entered;
+            out property <int> choice <=> d.current-index;
+            in-out property <int> selections;
+            out property <length> list-y: d.absolute-position.y;
+            in-out property <int> links;
+            out property <length> link-height: l1.height;
+            out property <length> described-height: l2.height;
+            VerticalLayout {
+                alignment: start;
+                TButton { text: "Off"; enabled: false; clicked => { root.buttons += 100; } }
+                TButton { text: "On"; clicked => { root.buttons += 1; } }
+                TNav { clicked => { root.back += 1; } }
+                c := TCheck { text: "Check"; }
+                r := TRadio { text: "Radio"; }
+                s := TSlider { maximum: 200; value: 100; }
+                t := TTextBox { text: "old"; accepted => { root.entered += 1; } }
+                d := TDropDown { model: ["a", "b", "c", "d"]; max-items: 2; selected(i) => { root.selections += 1; } }
+                l1 := TCommandLink { text: "One"; clicked => { root.links += 1; } }
+                l2 := TCommandLink { text: "Two"; description: "More"; clicked => { root.links += 10; } }
+            }
+        }
+    }
+
+    slint::slint! {
+        #[edition = "1.19"]
+        import { TScrollView } from "../../ui/aero.slint";
+        export component ScrollWindow inherits Window {
+            width: 116px; height: 134px;  // 100 px of content in sight each way, less the sideways bar's 17
+            out property <length> down: -v.content-y;
+            out property <length> right: -v.content-x;
+            in-out property <int> clicked: -1;
+            v := TScrollView { content-width: 200px; content-height: 1000px;
+                for i in 10: TouchArea { y: i * 100px; height: 100px; clicked => { root.clicked = i; } } }
+        }
+    }
+
+    /// The scroll bars' parts do what they do in Windows, and nothing goes past the ends
+    #[test]
+    fn scroll_bars() {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let w = ScrollWindow::new().unwrap();
+        w.show().unwrap();
+        let at = slint::LogicalPosition::new;
+        let button = PointerEventButton::Left;
+        let drag = |from, to| {
+            w.window().dispatch_event(WindowEvent::PointerMoved { position: from });
+            w.window().dispatch_event(WindowEvent::PointerPressed { position: from, button });
+            w.window().dispatch_event(WindowEvent::PointerMoved { position: to });
+            w.window().dispatch_event(WindowEvent::PointerReleased { position: to, button });
+        };
+        let click = |p| drag(p, p);
+        // the vertical bar: 117 px tall, its track from 17 to 100, its thumb 17 px
+        click(at(108., 110.));
+        assert_eq!(w.get_down(), 17., "the down arrow goes a line");
+        click(at(108., 95.));
+        assert_eq!(w.get_down(), 134., "the track goes a page");
+        click(at(108., 5.));
+        assert_eq!(w.get_down(), 117., "the up arrow goes back a line");
+        drag(at(108., 30.), at(108., 300.));
+        assert_eq!(w.get_down(), 883., "the thumb stops at the end");
+        click(at(108., 110.));
+        assert_eq!(w.get_down(), 883.);
+        drag(at(108., 90.), at(108., -300.));
+        assert_eq!(w.get_down(), 0.);
+        w.window().dispatch_event(WindowEvent::PointerScrolled { position: at(50., 50.), delta_x: 0., delta_y: -60. });
+        assert_eq!(w.get_down(), 60., "the wheel over the content");
+        w.window().dispatch_event(WindowEvent::PointerScrolled { position: at(108., 50.), delta_x: 0., delta_y: -40. });
+        assert_eq!(w.get_down(), 100., "the wheel over the bar");
+        drag(at(108., 30.), at(108., 300.));
+        click(at(50., 110.));
+        assert_eq!(w.get_clicked(), 9, "a click on the content, scrolled to its end");
+        // the horizontal one
+        click(at(95., 125.));
+        assert_eq!(w.get_right(), 17.);
+        drag(at(30., 125.), at(300., 125.));
+        assert_eq!(w.get_right(), 100.);
+    }
+
+    /// Tab reaches every control but a disabled one, in order, and the keys do what they do in Windows
+    #[test]
+    fn keyboard() {
+        use slint::platform::{Key, WindowEvent};
+        i_slint_backend_testing::init_no_event_loop();
+        let w = KeysWindow::new().unwrap();
+        w.show().unwrap();
+        let press = |k: slint::SharedString| {
+            w.window().dispatch_event(WindowEvent::KeyPressed { text: k.clone() });
+            w.window().dispatch_event(WindowEvent::KeyReleased { text: k });
+        };
+        w.window().dispatch_event(WindowEvent::WindowActiveChanged(true));
+        press(Key::Tab.into());
+        press(Key::Space.into());
+        press(Key::Return.into());
+        assert_eq!(w.get_buttons(), 2);
+        press(Key::Tab.into());
+        press(Key::Space.into());
+        assert_eq!(w.get_back(), 1);
+        press(Key::Tab.into());
+        press(Key::Return.into());
+        assert!(!w.get_check(), "Enter is the default button's");
+        press(Key::Space.into());
+        assert!(w.get_check());
+        press(Key::Tab.into());
+        press(Key::Space.into());
+        assert!(w.get_radio());
+        press(Key::Tab.into());
+        for (k, v) in [(Key::RightArrow, 102.), (Key::UpArrow, 100.), (Key::PageDown, 120.), (Key::End, 200.), (Key::RightArrow, 200.), (Key::Home, 0.)] {
+            press(k.into());
+            assert_eq!(w.get_value(), v);
+        }
+        // the text box: tabbing in selects what's there, so typing replaces it
+        press(Key::Tab.into());
+        press("n".into());
+        press(Key::Return.into());
+        assert_eq!((w.get_text().as_str(), w.get_entered()), ("n", 1));
+        // the drop-down list: closed, the arrows choose at once and stop at the ends
+        press(Key::Tab.into());
+        press(Key::DownArrow.into());
+        press(Key::Home.into());
+        press(Key::UpArrow.into());
+        assert_eq!((w.get_choice(), w.get_selections()), (0, 2));
+        // open: Esc leaves the choice, Enter takes it, past the items in sight too
+        press(Key::F4.into());
+        press(Key::DownArrow.into());
+        press(Key::Escape.into());
+        assert_eq!((w.get_choice(), w.get_selections()), (0, 2));
+        press(Key::Space.into());
+        press(Key::End.into());
+        press(Key::Return.into());
+        assert_eq!((w.get_choice(), w.get_selections()), (3, 3));
+        // the mouse: a click opens it, one on an item (17 px each, below the 23 px list) takes that
+        let click = |y: f32| {
+            let (position, button) = (slint::LogicalPosition::new(20., y), slint::platform::PointerEventButton::Left);
+            w.window().dispatch_event(WindowEvent::PointerMoved { position });
+            w.window().dispatch_event(WindowEvent::PointerPressed { position, button });
+            w.window().dispatch_event(WindowEvent::PointerReleased { position, button });
+        };
+        press(Key::Home.into());
+        click(w.get_list_y() + 10.);
+        click(w.get_list_y() + 23. + 17. + 9.);
+        assert_eq!((w.get_choice(), w.get_selections()), (1, 5));
+        press(Key::Tab.into());
+        press(Key::Return.into());
+        press(Key::Tab.into());
+        press(Key::Space.into());
+        assert_eq!(w.get_links(), 11);
+        assert_eq!((w.get_link_height(), w.get_described_height()), (41., 58.));
+        assert_eq!((w.get_buttons(), w.get_back()), (2, 1));
+    }
+
     /// Whatever the library gains shows up in the gallery too
     #[test]
     fn gallery_shows_every_widget_and_icon() {

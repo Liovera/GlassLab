@@ -2402,6 +2402,7 @@ name = "lab"
 version = "0.4.0"
 dependencies = [
  "glass_lab",
+ "i-slint-backend-testing",
  "slint",
  "slint-build",
  "windows-sys 0.59.0",
